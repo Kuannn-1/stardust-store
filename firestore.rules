@@ -14,7 +14,7 @@ service cloud.firestore {
     // 檢查一筆購物規格是否在同一個 transaction 中扣了正確庫存。
     function validStockLine(orderId, stockItem, orderItem) {
       let productPath = /databases/$(database)/documents/products/$(stockItem.productId);
-      let beforeProduct = get(productPath).data;
+      let afterProduct = getAfter(productPath).data;
       return stockItem is map
         && stockItem.keys().hasOnly(['productId', 'variantKey', 'quantity'])
         && stockItem.productId is string
@@ -25,9 +25,10 @@ service cloud.firestore {
         && orderItem.productId == stockItem.productId
         && orderItem.size + '-' + orderItem.color == stockItem.variantKey
         && orderItem.qty == stockItem.quantity
-        && orderItem.price == beforeProduct.price
-        && beforeProduct.status == 'published'
-        && beforeProduct.stock.get(stockItem.variantKey, 0) >= stockItem.quantity;
+        && orderItem.price == afterProduct.price
+        && afterProduct.status == 'published'
+        && afterProduct.checkoutOrderId == orderId
+        && afterProduct.checkoutStockChanges.hasAny([stockItem]);
     }
 
     // 單筆最多四個規格，讓安全規則能逐項核對所有 transaction 寫入。
@@ -54,26 +55,106 @@ service cloud.firestore {
 
     function validCouponUseWithCode(orderId, data, vipSubtotal, code) {
       let couponPath = /databases/$(database)/documents/coupons/$(code);
-      let couponExists = exists(couponPath);
-      let coupon = couponExists ? get(couponPath).data : null;
-      let couponAfter = couponExists ? getAfter(couponPath).data : null;
-      return couponExists
+      let couponExistsAfter = existsAfter(couponPath);
+      let coupon = couponExistsAfter ? getAfter(couponPath).data : null;
+      return couponExistsAfter
         && code is string
-        && code.matches('^[A-Z0-9_-]{2,40}$')
+        && code.matches('^[A-Z0-9_-]{2,180}$')
         && coupon.active == true
+        && (coupon.get('ownerUid', null) == null
+          || coupon.ownerUid == request.auth.uid)
         && coupon.minSpend is int
         && coupon.minSpend >= 0
         && vipSubtotal >= coupon.minSpend
         && coupon.usedCount is int
+        && coupon.usedCount > 0
         && (coupon.usageLimit == null
           || (coupon.usageLimit is int
             && coupon.usageLimit > 0
-            && coupon.usedCount < coupon.usageLimit))
+            && coupon.usedCount <= coupon.usageLimit))
         && (coupon.expiresAt == null
           || (coupon.expiresAt is timestamp && coupon.expiresAt > request.time))
-        && couponAfter.usedCount == coupon.usedCount + 1
-        && couponAfter.lastOrderId == orderId
+        && coupon.lastOrderId == orderId
         && couponDiscountValid(coupon, data, vipSubtotal);
+    }
+
+    function twoDigits(value) {
+      return value < 10 ? '0' + string(value) : string(value);
+    }
+
+    function hasUidPrefix(id, uid) {
+      return id is string
+        && uid is string
+        && id.size() > uid.size()
+        && id[0:uid.size()] == uid
+        && id[uid.size()] == '_';
+    }
+
+    function validBirthdayCouponCreate(code) {
+      let uid = request.auth.uid;
+      let profilePath = /databases/$(database)/documents/memberProfiles/$(uid);
+      let profile = exists(profilePath) ? get(profilePath).data : null;
+      let taipeiNow = request.time + duration.value(8, 'h');
+      let year = taipeiNow.year();
+      let month = taipeiNow.month();
+      let nextYear = month == 12 ? year + 1 : year;
+      let nextMonth = month == 12 ? 1 : month + 1;
+      let expiresAt = timestamp.date(nextYear, nextMonth, 1) - duration.value(8, 'h');
+      let data = request.resource.data;
+      return signedIn()
+        && code == 'BDAY-' + uid.upper() + '-' + string(year)
+        && exists(profilePath)
+        && profile.birthdayMonth == month
+        && data.keys().hasOnly([
+          'ownerUid', 'birthdayYear', 'type', 'value', 'minSpend', 'expiresAt',
+          'usageLimit', 'usedCount', 'active', 'createdAt', 'lastOrderId'
+        ])
+        && data.ownerUid == uid
+        && data.birthdayYear == year
+        && data.type == 'percent'
+        && data.value == 90
+        && data.minSpend == 0
+        && data.expiresAt == expiresAt
+        && data.usageLimit == 1
+        && data.usedCount == 0
+        && data.active == true
+        && data.createdAt == request.time
+        && data.lastOrderId == null;
+    }
+
+    function orderContainsProduct(order, productId) {
+      let items = order.items;
+      return (items.size() > 0 && items[0].productId == productId)
+        || (items.size() > 1 && items[1].productId == productId)
+        || (items.size() > 2 && items[2].productId == productId)
+        || (items.size() > 3 && items[3].productId == productId);
+    }
+
+    function validReviewCreate(reviewId) {
+      let data = request.resource.data;
+      let orderPath = /databases/$(database)/documents/orders/$(data.orderId);
+      let orderExists = exists(orderPath);
+      let order = orderExists ? get(orderPath).data : null;
+      return signedIn()
+        && data.keys().hasOnly([
+          'uid', 'orderId', 'productId', 'stars', 'body', 'visible', 'createdAt'
+        ])
+        && data.uid == request.auth.uid
+        && data.orderId is string
+        && data.productId is string
+        && reviewId == data.uid + '_' + data.orderId + '_' + data.productId
+        && data.stars is int
+        && data.stars >= 1
+        && data.stars <= 5
+        && data.body is string
+        && data.body.size() > 0
+        && data.body.size() <= 500
+        && data.visible == true
+        && data.createdAt == request.time
+        && orderExists
+        && order.uid == request.auth.uid
+        && order.status == '已完成'
+        && orderContainsProduct(order, data.productId);
     }
 
     function validCouponUse(orderId, data, vipSubtotal) {
@@ -229,13 +310,109 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
+    match /memberProfiles/{uid} {
+      // 生日由會員建立一次，設定後固定；管理員可以讀取與管理。
+      allow get: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow list: if isAdmin();
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly([
+          'uid', 'birthdayMonth', 'birthdayDay', 'createdAt'
+        ])
+        && request.resource.data.uid == uid
+        && request.resource.data.birthdayMonth is int
+        && request.resource.data.birthdayMonth >= 1
+        && request.resource.data.birthdayMonth <= 12
+        && request.resource.data.birthdayDay is int
+        && request.resource.data.birthdayDay >= 1
+        && request.resource.data.birthdayDay <= 31
+        && (request.resource.data.birthdayMonth == 2
+          ? request.resource.data.birthdayDay <= 29
+          : (request.resource.data.birthdayMonth in [4, 6, 9, 11]
+            ? request.resource.data.birthdayDay <= 30
+            : request.resource.data.birthdayDay <= 31))
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if isAdmin();
+    }
+
     match /coupons/{couponCode} {
       // 買家登入後僅能依優惠碼文件 ID 讀取單筆資料，不能列出優惠碼集合。
       // lastOrderId 將使用次數增加和同一交易建立的新訂單綁在一起。
       allow get: if isAdmin() || signedIn();
       allow list: if isAdmin();
-      allow create, delete: if isAdmin();
+      allow create: if isAdmin() || validBirthdayCouponCreate(couponCode);
+      allow delete: if isAdmin();
       allow update: if isAdmin() || validCouponIncrement(couponCode);
+    }
+
+    match /favorites/{uid}/items/{productId} {
+      // 收藏文件以會員與商品為固定路徑，買家只能管理自己的收藏。
+      allow get, list: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['uid', 'productId', 'createdAt'])
+        && request.resource.data.uid == uid
+        && request.resource.data.productId == productId
+        && request.resource.data.createdAt == request.time
+        && get(/databases/$(database)/documents/products/$(productId)).data.status == 'published';
+      allow update: if false;
+      allow delete: if isAdmin() || (signedIn() && request.auth.uid == uid);
+    }
+
+    // 允許管理員以 collection group 查詢瀏覽所有會員收藏。
+    match /{path=**}/items/{productId} {
+      allow read: if isAdmin();
+    }
+
+    match /stockNotifications/{notificationId} {
+      // 一位會員對一項商品只有一筆補貨通知登記。
+      allow get: if isAdmin() || (signedIn()
+        && hasUidPrefix(notificationId, request.auth.uid));
+      allow list: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create, update: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid', 'productId', 'email', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && notificationId == request.auth.uid + '_' + request.resource.data.productId
+        && request.resource.data.productId is string
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.createdAt is timestamp
+        && get(/databases/$(database)/documents/products/$(request.resource.data.productId)).data.status == 'published';
+      allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+    }
+
+    match /reviews/{reviewId} {
+      // 公開評價可瀏覽；會員可以直接讀自己的隱藏評價，只有管理員能修改可見狀態。
+      allow get: if isAdmin()
+        || (signedIn() && hasUidPrefix(reviewId, request.auth.uid))
+        || resource.data.visible == true
+        || (signedIn() && resource.data.uid == request.auth.uid);
+      allow list: if isAdmin() || resource.data.visible == true;
+      allow create: if validReviewCreate(reviewId);
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    match /subscriptions/{uid} {
+      // 訂閱資料只由本人維護，管理員可以查看及匯出全部名單。
+      allow get: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow list: if isAdmin();
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'createdAt', 'updatedAt'])
+        && request.resource.data.uid == uid
+        && request.resource.data.email is string
+        && request.resource.data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email', 'updatedAt'])
+        && request.resource.data.uid == uid
+        && request.resource.data.email is string
+        && request.resource.data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isAdmin() || (signedIn() && request.auth.uid == uid);
     }
 
     match /orders/{orderId} {
