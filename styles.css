@@ -128,7 +128,7 @@ footer{padding-bottom:150px!important}
 .admin-panel input,.admin-panel select,.admin-panel textarea,.admin-form>*{box-sizing:border-box;max-width:100%}
 .admin-row{box-sizing:border-box;max-width:100%;min-width:0}
 .admin-row>div:first-child{min-width:0;overflow-wrap:anywhere}
-body:has(#admin.open) #line-float,body:has(#admin.open) #subscription-form,body:has(#admin.open) .mobile-nav{display:none!important}
+body:has(#admin.open) #line-float,body:has(#admin.open) .subscribe-form,body:has(#admin.open) .mobile-nav{display:none!important}
 .member-page h2,.member-page h3,.member-page .eyebrow{color:#f5f5f7!important}
 .member-page .member-order-list,.member-page .member-product-list,.member-page .member-order-list p,.member-page .member-product-list p,.member-page .member-product-list button{color:#e4e5e9!important}
 .member-page select{background:#202125!important;color:#f5f5f7!important;border:1px solid #92949b!important}
@@ -222,9 +222,34 @@ body:has(#admin.open) #line-float{display:none!important}
 #admin input:focus,#admin textarea:focus,#admin select:focus{outline:2px solid #b9bbc1;outline-offset:1px;border-color:#73767d!important}
 #admin #save-settings,#admin #save-product,#admin #coupon-admin-save,#admin [data-confirm-payment]{background:linear-gradient(125deg,#eceef1,#c3c6cd)!important;color:#111!important;border-color:#aeb0b6!important}
 #admin [data-return-payment],#admin [data-edit],#admin [data-publish],#admin [data-coupon-edit],#admin [data-coupon-toggle],#admin [data-coupon-delete]{background:#fff!important;color:#202124!important}
-body:has(#admin.open) #line-float,body:has(#admin.open) #subscription-form,body:has(#admin.open) .mobile-nav{display:none!important}
+body:has(#admin.open) #line-float,body:has(#admin.open) .subscribe-form,body:has(#admin.open) .mobile-nav{display:none!important}
 #products .card-image .image-demo-tag{display:block!important;position:absolute!important;z-index:12!important;right:9px;bottom:9px;background:rgba(255,255,255,.96)!important;color:#17181a!important;opacity:1!important;visibility:visible!important}
 #products .card-image .vip-card-tag{display:block!important;position:absolute!important;z-index:11!important;left:9px;bottom:9px;background:linear-gradient(135deg,#eceef1,#c4c6cc)!important;color:#111!important;opacity:1!important;visibility:visible!important;text-shadow:none}
 .detail-photo .image-demo-tag{display:block!important;position:absolute!important;z-index:20!important;left:12px;bottom:12px;background:rgba(255,255,255,.96)!important;color:#17181a!important;opacity:1!important;visibility:visible!important}
 @media(max-width:640px){#admin .admin-top{min-height:calc(72px + env(safe-area-inset-top));padding-left:14px;padding-right:14px}#admin .admin-content{width:100%;margin:18px auto;padding:0 14px calc(36px + env(safe-area-inset-bottom))}#admin .admin-form{display:grid;grid-template-columns:minmax(0,1fr)!important;width:100%;gap:12px}#admin .admin-form>*{grid-column:1/-1!important;width:100%;min-width:0}#admin .admin-form label,#admin .admin-form input,#admin .admin-form textarea,#admin .admin-form select{width:100%;min-width:0;max-width:100%}#admin .admin-tabs{scrollbar-width:thin}#admin .admin-tabs button{padding:11px 12px;font-size:12px}#admin .admin-actions{display:flex;flex-wrap:wrap;gap:7px}#admin .admin-actions button{flex:1 1 auto}}
 @media(min-width:641px){#admin .admin-form{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* 後台快取版本 v2：直接以開啟狀態鎖定亮色，涵蓋 JS 動態插入的所有頁籤內容。 */
+#admin.open{display:block!important;background:#f4f4f5!important;color:#17181a!important}
+#admin.open .admin-top,#admin.open .admin-content,#admin.open .admin-panel{background-color:#f4f4f5!important;color:#17181a!important}
+#admin.open .admin-top{background:#fff!important}
+#admin.open h1,#admin.open h2,#admin.open h3,#admin.open h4,#admin.open strong,#admin.open p,#admin.open label,#admin.open small,#admin.open .status,#admin.open .eyebrow{color:#252629!important}
+#admin.open .admin-tabs{background:#f4f4f5!important;border-bottom:1px solid #c9cacf!important}
+#admin.open .admin-tabs button{background:transparent!important;color:#55575c!important}
+#admin.open .admin-tabs button.active{background:#ececee!important;color:#111!important;border-bottom:2px solid #858890!important}
+#admin.open button{background:linear-gradient(135deg,#f0f1f3,#d5d7dc)!important;color:#17181a!important;border-color:#aeb0b6!important}
+#admin.open .admin-tabs button{box-shadow:none!important;border-left:0!important;border-right:0!important;border-top:0!important}
+#admin.open input,#admin.open select,#admin.open textarea{background:#fff!important;color:#17181a!important;border:1px solid #aeb0b6!important}
+#admin.open input::placeholder,#admin.open textarea::placeholder{color:#606268!important;opacity:1}
+#admin.open #admin-close{display:grid!important;position:relative!important;z-index:2147483002!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;width:46px;height:46px;min-width:46px;background:linear-gradient(135deg,#f1f2f4,#d7d9de)!important;color:#111!important}
+#admin.open .admin-content{box-sizing:border-box;width:min(100%,1040px);max-width:100%;margin-left:auto;margin-right:auto}
+@media(max-width:640px){#admin.open .admin-form{display:grid!important;grid-template-columns:minmax(0,1fr)!important}#admin.open .admin-form>*{width:100%!important;min-width:0!important;grid-column:1/-1!important}#admin.open .admin-row{flex-wrap:wrap!important}#admin.open .admin-actions{display:flex!important;flex-wrap:wrap!important}}
+#admin.open .admin-tabs button:not(.active){background:transparent!important;color:#55575c!important;border-bottom:2px solid transparent!important}
+#admin.open .admin-tabs button.active{background:#ececee!important;color:#111!important;border-bottom:2px solid #858890!important}
+#admin.open .admin-access{box-sizing:border-box;width:min(100%,720px);margin:clamp(24px,8vh,80px) auto;padding:0 18px;color:#17181a!important}
+#admin.open .admin-access-card{padding:clamp(22px,5vw,40px);border:1px solid #c8c9ce;border-radius:14px;background:#fff;box-shadow:0 12px 40px #11111112}
+#admin.open .admin-access-card h1,#admin.open .admin-access-card p{color:#202124!important}
+#admin.open .admin-access-card .eyebrow{color:#62646a!important}
+#admin.open .admin-access-card button{min-height:44px;margin:8px 8px 0 0;padding:10px 18px}
+#admin.open .admin-access-card .admin-access-close{background:#fff!important;color:#202124!important}
+body:has(#admin.open) #admin-content[hidden],body:has(#admin.open) #admin-access[hidden]{display:none!important}
+@media(max-width:640px){#admin.open .admin-access{margin:24px auto;padding:0 14px}#admin.open .admin-access-card{padding:22px 18px}#admin.open .admin-access-card button{width:100%;margin:8px 0 0}}
