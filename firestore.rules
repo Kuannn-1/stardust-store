@@ -47,11 +47,24 @@ service cloud.firestore {
         + (items.size() > 1 ? items[1].price * items[1].qty : 0)
         + (items.size() > 2 ? items[2].price * items[2].qty : 0)
         + (items.size() > 3 ? items[3].price * items[3].qty : 0);
+      let memberPath = /databases/$(database)/documents/members/$(request.auth.uid);
+      let memberTotal = exists(memberPath) ? get(memberPath).data.totalSpent : 0;
+      let isVip = memberTotal >= 10000;
+      let discount = data.discount;
+      let discountedSubtotal = subtotal - discount;
       let setting = get(/databases/$(database)/documents/settings/store).data;
-      let shipping = subtotal >= setting.freeShipping ? 0 : setting.shipping;
+      let shipping = discountedSubtotal >= setting.freeShipping ? 0 : setting.shipping;
       return data.subtotal == subtotal
+        && data.discount is int
+        && data.discount >= 0
+        && data.isVip == isVip
+        && (isVip
+          ? data.discount - 0.5 <= subtotal * 0.05
+            && data.discount + 0.5 > subtotal * 0.05
+          : data.discount == 0)
+        && data.countedInVip == false
         && data.shipping == shipping
-        && data.total == subtotal + shipping;
+        && data.total == discountedSubtotal + shipping;
     }
 
     function validOrderCreate(orderId) {
@@ -59,6 +72,7 @@ service cloud.firestore {
       return signedIn()
         && data.keys().hasOnly([
           'uid', 'customer', 'items', 'stockItems', 'subtotal', 'shipping', 'total',
+          'discount', 'isVip', 'countedInVip',
           'status', 'createdAt', 'payerAccountLast6', 'reportedTransferAt',
           'paymentReportedAt', 'paymentAmount', 'paymentNote', 'virtualAccount'
         ])
@@ -143,6 +157,13 @@ service cloud.firestore {
     match /settings/{settingId} {
       allow read: if true;
       allow write: if isAdmin();
+    }
+
+    match /members/{uid} {
+      // 會員只能讀取自己的累積消費；所有異動由管理員付款對帳流程寫入。
+      allow get: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow list: if isAdmin();
+      allow create, update, delete: if isAdmin();
     }
 
     match /orders/{orderId} {
