@@ -108,3 +108,16 @@ body:has(.member-page:not(.hidden)) .mobile-nav{z-index:30}
 .product-card{border-color:#d1d2d6!important}
 .detail-brand,.detail-inventory,.detail-english{color:#62646a}
 .member-page .eyebrow,.member-page small{color:#bfc0c5}
+
+.subscribe-form{position:relative;z-index:26;padding-right:0;max-width:100%}
+.subscribe-form input{background:#f4f4f5!important;color:#111!important;border:1px solid #aeb0b7!important;box-sizing:border-box}
+.subscribe-form input::placeholder{color:#555!important;opacity:1}
+.subscribe-form button{background:linear-gradient(125deg,#f0f1f3,#c4c6cc)!important;color:#111!important;border:1px solid #aeb0b7!important}
+footer{padding-bottom:150px!important}
+.drawer{box-sizing:border-box!important;width:min(440px,100vw)!important;max-width:100vw!important;left:auto!important;right:0!important;overflow-x:hidden!important;padding-left:15px;padding-right:15px}
+.drawer-head,.drawer-title,.cart-items,.cart-row,.cart-row-main{min-width:0}
+.cart-row{box-sizing:border-box;width:100%;grid-template-columns:58px minmax(0,1fr) auto;gap:8px}
+.cart-row-end{min-width:32px}
+.cart-row-end .remove{width:28px;height:28px;display:grid;place-items:center}
+.vip-card-tag{position:absolute;left:10px;bottom:10px;z-index:3;padding:5px 8px;border-radius:4px;background:linear-gradient(135deg,#e8e9ec,#c2c4cb);color:#111;font-size:9px;font-weight:700;letter-spacing:.03em}
+@media(max-width:700px){footer{padding-bottom:160px!important}.drawer{width:100vw!important;max-width:100vw!important;padding-left:14px;padding-right:14px}.cart-row{grid-template-columns:54px minmax(0,1fr) auto;gap:7px}.cart-row-end{min-width:30px}.cart-row-end .remove{width:28px}}
