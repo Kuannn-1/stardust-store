@@ -200,3 +200,31 @@ body:has(#admin.open) #line-float{display:none!important}
 .member-entry h2{margin:0 0 16px;font:600 28px 'Noto Serif TC',serif}
 .member-entry p{color:#c8c9ce;line-height:1.8}
 .member-entry .button{max-width:360px}
+/* 後台亮色精品主題：覆蓋舊深色規則，適用所有後台分頁。 */
+#admin,#admin.open{position:fixed!important;inset:0!important;z-index:2147483000!important;box-sizing:border-box;max-width:100vw;overflow-x:hidden;overflow-y:auto;background:#f4f4f5!important;color:#17181a!important;color-scheme:light}
+#admin .admin-top{position:sticky!important;top:0!important;z-index:2147483001!important;isolation:isolate;display:flex;align-items:center;min-height:76px;height:auto;padding:calc(12px + env(safe-area-inset-top)) clamp(14px,4vw,28px) 12px;background:#fff!important;color:#17181a!important;border-bottom:1px solid #c8c9ce;box-shadow:0 3px 12px #17181a12}
+#admin .admin-top .brand,#admin .admin-top .brand span,#admin .admin-top .brand small{color:#17181a!important}
+#admin #admin-close{position:relative!important;z-index:2147483002!important;display:grid;place-items:center;flex:0 0 46px;width:46px;min-width:46px;height:46px;min-height:46px;border:1px solid #92949b!important;border-radius:50%;background:linear-gradient(135deg,#f1f2f4,#d7d9de)!important;color:#111!important;font-size:28px;line-height:1;opacity:1;visibility:visible;pointer-events:auto}
+#admin .admin-content{box-sizing:border-box;width:min(100%,1040px);max-width:100%;margin:26px auto;padding:0 clamp(14px,4vw,28px) calc(44px + env(safe-area-inset-bottom));color:#17181a!important}
+#admin h1,#admin h2,#admin h3,#admin h4,#admin p,#admin label,#admin .eyebrow,#admin .admin-row strong,#admin .admin-row small,#admin .admin-panel strong,#admin .admin-panel p,#admin .admin-panel label{color:#252629!important}
+#admin .admin-row,#admin .admin-panel,#admin .admin-form,#admin .admin-actions{box-sizing:border-box;max-width:100%;min-width:0}
+#admin .admin-row{padding:12px 0;border-bottom:1px solid #d7d8dc}
+#admin .admin-row small,#admin .admin-panel small{color:#55575c!important}
+#admin button{box-sizing:border-box;max-width:100%;border:1px solid #aeb0b6!important;border-radius:6px;background:linear-gradient(135deg,#f0f1f3,#d5d7dc)!important;color:#17181a!important;font-weight:600;box-shadow:0 1px 2px #1111110d}
+#admin button:hover{background:linear-gradient(135deg,#e5e7ea,#c6c9d0)!important;color:#111!important}
+#admin button:disabled{opacity:.55;color:#505258!important}
+#admin .admin-tabs{display:flex;gap:4px;max-width:100%;overflow-x:auto;border-bottom:1px solid #c9cacf}
+#admin .admin-tabs button{flex:0 0 auto;border:0!important;border-bottom:2px solid transparent!important;border-radius:0;background:transparent!important;color:#55575c!important;box-shadow:none}
+#admin .admin-tabs button.active{border-bottom-color:#81848b!important;background:#ececee!important;color:#111!important}
+#admin input,#admin textarea,#admin select{box-sizing:border-box;max-width:100%;background:#fff!important;color:#17181a!important;border:1px solid #aeb0b6!important;border-radius:5px}
+#admin input::placeholder,#admin textarea::placeholder{color:#606268!important;opacity:1}
+#admin select option{background:#fff!important;color:#17181a!important}
+#admin input:focus,#admin textarea:focus,#admin select:focus{outline:2px solid #b9bbc1;outline-offset:1px;border-color:#73767d!important}
+#admin #save-settings,#admin #save-product,#admin #coupon-admin-save,#admin [data-confirm-payment]{background:linear-gradient(125deg,#eceef1,#c3c6cd)!important;color:#111!important;border-color:#aeb0b6!important}
+#admin [data-return-payment],#admin [data-edit],#admin [data-publish],#admin [data-coupon-edit],#admin [data-coupon-toggle],#admin [data-coupon-delete]{background:#fff!important;color:#202124!important}
+body:has(#admin.open) #line-float,body:has(#admin.open) #subscription-form,body:has(#admin.open) .mobile-nav{display:none!important}
+#products .card-image .image-demo-tag{display:block!important;position:absolute!important;z-index:12!important;right:9px;bottom:9px;background:rgba(255,255,255,.96)!important;color:#17181a!important;opacity:1!important;visibility:visible!important}
+#products .card-image .vip-card-tag{display:block!important;position:absolute!important;z-index:11!important;left:9px;bottom:9px;background:linear-gradient(135deg,#eceef1,#c4c6cc)!important;color:#111!important;opacity:1!important;visibility:visible!important;text-shadow:none}
+.detail-photo .image-demo-tag{display:block!important;position:absolute!important;z-index:20!important;left:12px;bottom:12px;background:rgba(255,255,255,.96)!important;color:#17181a!important;opacity:1!important;visibility:visible!important}
+@media(max-width:640px){#admin .admin-top{min-height:calc(72px + env(safe-area-inset-top));padding-left:14px;padding-right:14px}#admin .admin-content{width:100%;margin:18px auto;padding:0 14px calc(36px + env(safe-area-inset-bottom))}#admin .admin-form{display:grid;grid-template-columns:minmax(0,1fr)!important;width:100%;gap:12px}#admin .admin-form>*{grid-column:1/-1!important;width:100%;min-width:0}#admin .admin-form label,#admin .admin-form input,#admin .admin-form textarea,#admin .admin-form select{width:100%;min-width:0;max-width:100%}#admin .admin-tabs{scrollbar-width:thin}#admin .admin-tabs button{padding:11px 12px;font-size:12px}#admin .admin-actions{display:flex;flex-wrap:wrap;gap:7px}#admin .admin-actions button{flex:1 1 auto}}
+@media(min-width:641px){#admin .admin-form{grid-template-columns:repeat(2,minmax(0,1fr))}}
