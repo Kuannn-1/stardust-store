@@ -254,3 +254,26 @@ body:has(#admin.open) #line-float,body:has(#admin.open) .subscribe-form,body:has
 #admin.open .admin-access-card .admin-access-close{background:#fff!important;color:#202124!important}
 body:has(#admin.open) #admin-content[hidden],body:has(#admin.open) #admin-access[hidden]{display:none!important}
 @media(max-width:640px){#admin.open .admin-access{width:100%;max-height:calc(100dvh - 96px - env(safe-area-inset-top));margin:clamp(16px,5vh,36px) auto;padding:0 14px;overflow-y:auto}#admin.open .admin-access-card{padding:22px 18px}#admin.open .admin-access-card button{width:100%;margin:8px 0 0}}
+/* 會員與彈出面板維持深色底時，固定使用高對比淺色文字。 */
+.member-page{padding-top:calc(92px + env(safe-area-inset-top))!important}
+.member-page h1,.member-page h2,.member-page h3,.member-page h4,.member-page p,.member-page label,.member-page strong,.member-page .eyebrow,.member-page .member-order-list,.member-page .member-product-list{color:#f2f3f5!important}
+.member-page small,.member-page .member-order-list small,.member-page .member-product-list small{color:#c8cbd1!important}
+.member-page #member-page-signout{display:flex!important;visibility:visible!important;opacity:1!important;position:relative!important;z-index:2!important;min-height:48px;margin:24px auto 12px;background:linear-gradient(125deg,#f0f1f3,#c5c7cd 46%,#aeb0b7)!important;color:#101012!important;border:1px solid #b5b7be!important}
+.modal.open{background:#141417!important;color:#f2f3f5!important}
+.modal.open h1,.modal.open h2,.modal.open h3,.modal.open h4,.modal.open p,.modal.open label,.modal.open strong,.modal.open span,.modal.open .eyebrow{color:#f0f1f3!important}
+.modal.open .eyebrow,.modal.open p:not(.eyebrow),.modal.open small{color:#c6c8cd!important}
+.modal.open input,.modal.open select,.modal.open textarea{background:#0b0c0e!important;color:#f2f3f5!important;border-color:#777a82!important}
+.modal.open input::placeholder,.modal.open textarea::placeholder{color:#bfc1c7!important;opacity:1}
+.modal.open .modal-close{z-index:2147483002!important;color:#f5f5f7!important;background:#202125!important;border:1px solid #92949b!important}
+footer .admin-link{color:#c6c8cd!important}
+body:has(.modal.open) .subscribe-form,body:has(.modal.open) #line-float,body:has(.member-page:not(.hidden)) .subscribe-form,body:has(.member-page:not(.hidden)) #line-float{display:none!important}
+/* 登入／無權限提示覆蓋後台底色，卡片與右上角關閉鈕各自有明確層級。 */
+#admin.open.access-gate-open .admin-top #admin-close{visibility:hidden!important;pointer-events:none!important}
+#admin.open.access-gate-open .admin-access{position:fixed!important;inset:0!important;z-index:2147483003!important;box-sizing:border-box;width:100%!important;height:100dvh;max-height:none!important;margin:0!important;padding:calc(env(safe-area-inset-top) + 18px) 14px calc(env(safe-area-inset-bottom) + 18px)!important;display:flex!important;align-items:center;justify-content:center;overflow-y:auto!important;background:rgba(8,9,11,.62)!important;pointer-events:auto!important}
+#admin.open.access-gate-open .admin-access-card{position:relative!important;z-index:2147483004!important;box-sizing:border-box;width:min(100%,520px);max-height:100%;overflow:auto;margin:auto;padding:54px 26px 26px!important;border:1px solid #c5c7cd!important;border-radius:16px!important;background:#fff!important;color:#17181a!important;box-shadow:0 22px 70px #0007!important}
+#admin.open.access-gate-open .admin-access-card h1,#admin.open.access-gate-open .admin-access-card p{color:#17181a!important}
+#admin.open.access-gate-open .admin-access-card .eyebrow{color:#55585f!important}
+#admin.open.access-gate-open .admin-access-card button{min-height:46px;color:#17181a!important}
+#admin.open.access-gate-open .admin-access-card .admin-access-x{position:absolute!important;top:10px;right:10px;z-index:2147483005!important;display:grid!important;place-items:center;width:42px;height:42px;min-width:42px;padding:0!important;margin:0!important;border:1px solid #aeb0b6!important;border-radius:50%!important;background:#f0f1f3!important;color:#111!important;font-size:27px;line-height:1;opacity:1!important;visibility:visible!important;pointer-events:auto!important}
+#admin.open.access-gate-open .admin-access-card .admin-access-close{background:#fff!important;color:#202124!important}
+@media(max-width:640px){.member-page{padding-top:calc(92px + env(safe-area-inset-top))!important}.member-page #member-page-signout{width:100%;max-width:360px}.modal.open{max-height:calc(100dvh - 32px - env(safe-area-inset-top));padding:34px 20px!important}#admin.open.access-gate-open .admin-access{padding:calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 12px)!important}#admin.open.access-gate-open .admin-access-card{width:100%;max-width:420px;padding:54px 20px 22px!important}#admin.open.access-gate-open .admin-access-card .admin-access-x{top:9px;right:9px}}
