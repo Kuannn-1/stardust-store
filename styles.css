@@ -246,10 +246,11 @@ body:has(#admin.open) #line-float,body:has(#admin.open) .subscribe-form,body:has
 #admin.open .admin-tabs button:not(.active){background:transparent!important;color:#55575c!important;border-bottom:2px solid transparent!important}
 #admin.open .admin-tabs button.active{background:#ececee!important;color:#111!important;border-bottom:2px solid #858890!important}
 #admin.open .admin-access{box-sizing:border-box;width:min(100%,720px);margin:clamp(24px,8vh,80px) auto;padding:0 18px;color:#17181a!important}
+#admin.open .admin-access{position:relative;z-index:2147483000;pointer-events:auto}
 #admin.open .admin-access-card{padding:clamp(22px,5vw,40px);border:1px solid #c8c9ce;border-radius:14px;background:#fff;box-shadow:0 12px 40px #11111112}
 #admin.open .admin-access-card h1,#admin.open .admin-access-card p{color:#202124!important}
 #admin.open .admin-access-card .eyebrow{color:#62646a!important}
 #admin.open .admin-access-card button{min-height:44px;margin:8px 8px 0 0;padding:10px 18px}
 #admin.open .admin-access-card .admin-access-close{background:#fff!important;color:#202124!important}
 body:has(#admin.open) #admin-content[hidden],body:has(#admin.open) #admin-access[hidden]{display:none!important}
-@media(max-width:640px){#admin.open .admin-access{margin:24px auto;padding:0 14px}#admin.open .admin-access-card{padding:22px 18px}#admin.open .admin-access-card button{width:100%;margin:8px 0 0}}
+@media(max-width:640px){#admin.open .admin-access{width:100%;max-height:calc(100dvh - 96px - env(safe-area-inset-top));margin:clamp(16px,5vh,36px) auto;padding:0 14px;overflow-y:auto}#admin.open .admin-access-card{padding:22px 18px}#admin.open .admin-access-card button{width:100%;margin:8px 0 0}}
