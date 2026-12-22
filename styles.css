@@ -187,3 +187,16 @@ body:has(#admin.open) #line-float{display:none!important}
   .mobile-nav{z-index:62!important}
   .product-bottom-bar{bottom:calc(62px + env(safe-area-inset-bottom))!important}
 }
+/* 公開站驗收修正：標籤與男女色票保持足夠對比。 */
+#products .card-image{position:relative;overflow:hidden}
+#products .image-demo-tag,.detail-photo .image-demo-tag{display:block!important;z-index:8!important;background:rgba(255,255,255,.94)!important;color:#242528!important;text-shadow:none!important;opacity:1!important;visibility:visible!important}
+.card-color.chip-offwhite{background:#f3f1eb!important;border:1px solid #9b9da3!important}
+.color-chip i.chip-offwhite{background:#f3f1eb!important;border:1px solid #9b9da3!important}
+.hero.hero-light .hero-copy .eyebrow,.hero.hero-light .hero-copy h1,.hero.hero-light .hero-copy h1 span,.hero.hero-light .hero-copy .hero-english,.hero.hero-light .hero-copy .hero-sub{color:#242528!important}
+.hero.hero-light .hero-copy .hero-rule{background:#73767c!important}
+.member-page{min-height:calc(100dvh - 110px);padding:clamp(26px,6vw,72px) max(18px,calc((100vw - 960px)/2));background:#0b0c0e;color:#f2f3f5;overflow-x:hidden}
+.member-page h2{color:#f5f5f7!important}
+.member-entry{max-width:960px;margin:0 auto;color:#e6e7ea}
+.member-entry h2{margin:0 0 16px;font:600 28px 'Noto Serif TC',serif}
+.member-entry p{color:#c8c9ce;line-height:1.8}
+.member-entry .button{max-width:360px}
