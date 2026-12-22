@@ -1,6 +1,6 @@
 // 使用 Firebase CDN ES module，免安裝套件。
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
-import { getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
+import { getAuth, GoogleAuthProvider, getRedirectResult, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
 import { getFirestore, collection, doc, getDoc, getDocs, query, where, setDoc, updateDoc, runTransaction, serverTimestamp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
 
 const firebaseConfig={apiKey:'AIzaSyAfQnfq9KQIOwveCZB_YNk967s2286EaDE',authDomain:'stardust-store-b343e.firebaseapp.com',projectId:'stardust-store-b343e',storageBucket:'stardust-store-b343e.firebasestorage.app',messagingSenderId:'232207831255',appId:'1:232207831255:web:d4f98e008d7d38561a2092'};
@@ -78,11 +78,14 @@ document.querySelector('#checkout-form').onsubmit=async e=>{
 };
 for(const field of [document.querySelector('#checkout-form').elements.phone])field.addEventListener('input',()=>field.setCustomValidity(''));
 function updateAuthUI(){document.querySelector('#auth-state').textContent=currentUser?(isAdminUser?'管理員已登入':currentUser.displayName||currentUser.email):'未登入';document.querySelector('#auth-button').textContent=currentUser?'登出':'Google 登入'}
-async function signInGoogle(){try{const credential=await signInWithPopup(auth,googleProvider);currentUser=credential.user;isAdminUser=currentUser.email?.toLowerCase()===ADMIN_EMAIL.toLowerCase();updateAuthUI();await refreshStoreData();return true}catch(error){alert('Google 登入失敗：'+(error.code==='auth/unauthorized-domain'?'此網址尚未加入 Firebase Authentication 授權網域。':error.message));return false}}
+function googleLoginError(error){return 'Google 登入失敗：'+(error.code==='auth/unauthorized-domain'?'此網址尚未加入 Firebase Authentication 授權網域。':error.message)}
+async function signInGoogle(){try{const credential=await signInWithPopup(auth,googleProvider);currentUser=credential.user;isAdminUser=currentUser.email?.toLowerCase()===ADMIN_EMAIL.toLowerCase();updateAuthUI();await refreshStoreData();return true}catch(error){if(['auth/popup-blocked','auth/cancelled-popup-request','auth/popup-closed-by-user'].includes(error.code)){try{await signInWithRedirect(auth,googleProvider);return false}catch(redirectError){alert(googleLoginError(redirectError));return false}}alert(googleLoginError(error));return false}}
 async function requireLogin(){if(currentUser)return true;alert('請先以 Google 登入，才能結帳或查詢訂單。');return signInGoogle()}
 async function requireAdmin(){if(!await requireLogin())return false;if(!isAdminUser){alert('目前登入帳號不是管理員，請改用 Firebase 專案支援電子郵件對應的 Google 帳號。');return false}return true}
 async function refreshStoreData(){await Store.loadProducts();await Store.loadSettings();if(isAdminUser){if(products.length===0){for(const seed of SEED_PRODUCTS)await Store.saveProduct({...seed,imageUrl:seed.imageUrl||'',status:'draft'})}if(!settingsDocumentExists)await Store.saveSettings(SEED_SETTINGS);await Store.loadProducts();await Store.loadSettings()}renderFilters();renderProducts();renderCart()}
 onAuthStateChanged(auth,user=>{currentUser=user;isAdminUser=!!user&&user.email?.toLowerCase()===ADMIN_EMAIL.toLowerCase();updateAuthUI();if(!isAdminUser)document.querySelector('#admin').classList.remove('open');refreshStoreData().catch(error=>{document.querySelector('#draft-note').textContent='無法載入商品資料，請檢查 Firebase 設定與 Firestore Rules。';console.error('Firebase 讀取錯誤',error)})});
+// Redirect 登入成功後由上方 auth 狀態監聽器更新畫面並載入商品與管理員資料。
+getRedirectResult(auth).catch(error=>alert(googleLoginError(error)));
 document.querySelector('#auth-button').onclick=async()=>{if(currentUser){try{await signOut(auth)}catch(error){alert('登出失敗：'+error.message)}}else await signInGoogle()};
 document.querySelector('#admin-link').onclick=async()=>{if(!await requireAdmin())return;document.querySelector('#admin').classList.add('open');await renderAdmin()};
 document.querySelector('#admin-close').onclick=()=>document.querySelector('#admin').classList.remove('open');
