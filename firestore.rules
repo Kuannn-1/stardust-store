@@ -1,0 +1,181 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 管理員 email 必須與 app.js 的 ADMIN_EMAIL 完全一致。
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email == 'bearhsu1120@gmail.com';
+    }
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // 檢查一筆購物規格是否在同一個 transaction 中扣了正確庫存。
+    function validStockLine(orderId, stockItem, orderItem) {
+      let productPath = /databases/$(database)/documents/products/$(stockItem.productId);
+      let beforeProduct = get(productPath).data;
+      let afterProduct = getAfter(productPath).data;
+      return stockItem is map
+        && stockItem.keys().hasOnly(['productId', 'variantKey', 'quantity'])
+        && stockItem.productId is string
+        && stockItem.variantKey is string
+        && stockItem.quantity is int
+        && stockItem.quantity > 0
+        && orderItem is map
+        && orderItem.productId == stockItem.productId
+        && orderItem.size + '-' + orderItem.color == stockItem.variantKey
+        && orderItem.qty == stockItem.quantity
+        && orderItem.price == beforeProduct.price
+        && beforeProduct.status == 'published'
+        && beforeProduct.stock.get(stockItem.variantKey, 0) >= stockItem.quantity
+        && afterProduct.checkoutOrderId == orderId
+        && afterProduct.stock.get(stockItem.variantKey, 0)
+          == beforeProduct.stock.get(stockItem.variantKey, 0) - stockItem.quantity
+        && afterProduct.checkoutStockChanges.hasAny([stockItem]);
+    }
+
+    // 單筆最多四個規格，讓安全規則能逐項核對所有 transaction 寫入。
+    function validLineAt(orderId, stockItems, items, index) {
+      return stockItems.size() <= index
+        || validStockLine(orderId, stockItems[index], items[index]);
+    }
+
+    function validTotals(data) {
+      let items = data.items;
+      let subtotal = (items.size() > 0 ? items[0].price * items[0].qty : 0)
+        + (items.size() > 1 ? items[1].price * items[1].qty : 0)
+        + (items.size() > 2 ? items[2].price * items[2].qty : 0)
+        + (items.size() > 3 ? items[3].price * items[3].qty : 0);
+      let setting = get(/databases/$(database)/documents/settings/store).data;
+      let shipping = subtotal >= setting.freeShipping ? 0 : setting.shipping;
+      return data.subtotal == subtotal
+        && data.shipping == shipping
+        && data.total == subtotal + shipping;
+    }
+
+    function validOrderCreate(orderId) {
+      let data = request.resource.data;
+      return signedIn()
+        && data.keys().hasOnly([
+          'uid', 'customer', 'items', 'stockItems', 'subtotal', 'shipping', 'total',
+          'status', 'createdAt', 'payerAccountLast6', 'reportedTransferAt',
+          'paymentReportedAt', 'paymentAmount', 'paymentNote', 'virtualAccount'
+        ])
+        && data.uid == request.auth.uid
+        && data.status == '待匯款'
+        && data.createdAt is timestamp
+        && data.virtualAccount == null
+        && data.payerAccountLast6 == null
+        && data.reportedTransferAt == null
+        && data.paymentReportedAt == null
+        && data.paymentAmount == null
+        && data.customer is map
+        && data.customer.keys().hasOnly(['name', 'phone', 'email', 'storeBrand', 'store', 'note'])
+        && data.customer.name is string
+        && data.customer.phone is string
+        && data.customer.email is string
+        && data.customer.storeBrand in ['7-ELEVEN', '全家']
+        && data.customer.store is string
+        && data.items is list
+        && data.stockItems is list
+        && data.items.size() > 0
+        && data.items.size() <= 4
+        && data.stockItems.size() == data.items.size()
+        && validLineAt(orderId, data.stockItems, data.items, 0)
+        && validLineAt(orderId, data.stockItems, data.items, 1)
+        && validLineAt(orderId, data.stockItems, data.items, 2)
+        && validLineAt(orderId, data.stockItems, data.items, 3)
+        && validTotals(data);
+    }
+
+    function validProductChange(productId, change) {
+      return change is map
+        && change.keys().hasOnly(['productId', 'variantKey', 'quantity'])
+        && change.productId == productId
+        && change.variantKey is string
+        && change.quantity is int
+        && change.quantity > 0
+        && resource.data.stock.get(change.variantKey, 0) >= change.quantity
+        && request.resource.data.stock.get(change.variantKey, 0)
+          == resource.data.stock.get(change.variantKey, 0) - change.quantity;
+    }
+
+    function validChangeAt(productId, changes, index) {
+      return changes.size() <= index || validProductChange(productId, changes[index]);
+    }
+
+    // 買家只能在同時建立本人訂單時，以訂單列出的規格和數量扣庫存。
+    function validCheckoutStockUpdate(productId) {
+      let changes = request.resource.data.checkoutStockChanges;
+      let orderPath = /databases/$(database)/documents/orders/$(request.resource.data.checkoutOrderId);
+      let order = getAfter(orderPath).data;
+      let affectedStock = request.resource.data.stock.diff(resource.data.stock).affectedKeys();
+      return signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['stock', 'checkoutOrderId', 'checkoutStockChanges'])
+        && changes is list
+        && changes.size() > 0
+        && changes.size() <= 4
+        && order.uid == request.auth.uid
+        && order.status == '待匯款'
+        && order.stockItems.hasAll(changes)
+        && affectedStock.size() == changes.size()
+        && affectedStock.hasOnly([
+          changes.size() > 0 ? changes[0].variantKey : '',
+          changes.size() > 1 ? changes[1].variantKey : '',
+          changes.size() > 2 ? changes[2].variantKey : '',
+          changes.size() > 3 ? changes[3].variantKey : ''
+        ])
+        && validChangeAt(productId, changes, 0)
+        && validChangeAt(productId, changes, 1)
+        && validChangeAt(productId, changes, 2)
+        && validChangeAt(productId, changes, 3);
+    }
+
+    match /products/{productId} {
+      // 買家與訪客只能查已上架商品；管理員可查全部商品。
+      allow get, list: if isAdmin() || resource.data.status == 'published';
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || validCheckoutStockUpdate(productId);
+    }
+
+    match /settings/{settingId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /orders/{orderId} {
+      allow create: if validOrderCreate(orderId);
+      allow get, list: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+
+      // 買家僅能從待匯款回報匯款資料；管理員才可改其他欄位或狀態。
+      allow update: if isAdmin() || (
+        signedIn()
+        && resource.data.uid == request.auth.uid
+        && resource.data.status == '待匯款'
+        && request.resource.data.status == '待確認收款'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'payerAccountLast6', 'reportedTransferAt', 'paymentReportedAt',
+          'paymentAmount', 'paymentNote', 'status'
+        ])
+        && request.resource.data.payerAccountLast6 is string
+        && request.resource.data.payerAccountLast6.matches('^[0-9]{6}$')
+        && (request.resource.data.reportedTransferAt == null
+          || request.resource.data.reportedTransferAt is timestamp)
+        && request.resource.data.paymentReportedAt is timestamp
+        && request.resource.data.paymentAmount is number
+        && request.resource.data.paymentAmount > 0
+        && request.resource.data.paymentNote is string
+      );
+      allow delete: if isAdmin();
+    }
+
+    // 未明確授權的所有集合與文件一律拒絕。
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
+
+

@@ -1,0 +1,15 @@
+# 作業系統暫存檔
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 編輯器與本機工具設定
+.vscode/
+.idea/
+.codex/
+.agents/
+
+# 本機環境與記錄檔
+.env
+.env.*
+*.log

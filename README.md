@@ -1,0 +1,36 @@
+# STARDUST STORE
+
+繁體中文、手機優先的靜態商店，使用原生 HTML/CSS/JavaScript 與 Firebase CDN ES modules，不需安裝套件。產品、商店設定與訂單使用 Firestore；購物袋仍保存在目前瀏覽器的 localStorage。
+
+## Firebase 初次設定
+
+1. 在 Firebase Console 啟用 Authentication 的 Google provider，並將本機預覽網域（例如 `localhost`）加入 Authorized domains。
+2. 建立 Cloud Firestore database。
+3. `app.js` 與 `firestore.rules` 已填入 Firebase Authentication 專案支援電子郵件 `bearhsu1120@gmail.com` 作為管理員 email。
+4. 將 `firestore.rules` 部署至該 Firebase 專案。規則預設拒絕所有未列出的讀寫；買家商品查詢只讀 `status == published`，訂單查詢按 `uid` 篩選。
+5. 以管理員 Google 帳號登入後，首次空資料庫會建立三款未上架草稿與 `settings/store` 預設設定。設定管理員 email 前無法使用後台寫入。
+
+Firebase Web config 中的 API key 是用於識別 Firebase 專案的前端設定，不是管理員密鑰。資料權限由 Authentication 與 Firestore Rules 控制。
+
+## 本機預覽
+
+在專案資料夾執行 `python -m http.server 8000`，開啟 <http://localhost:8000>。ES module 與 Google OAuth 不適合以 `file://` 直接開啟。
+
+## 功能與資料
+
+- 訪客可看已上架商品並加入購物袋；結帳與訂單查詢需要 Google 登入。
+- 管理員 email 比對 `ADMIN_EMAIL`；只有管理員可看草稿、修改商品/庫存、設定與訂單狀態。
+- 結帳使用 Firestore transaction 一次扣減最多四種商品規格庫存並建立訂單；商品價格與庫存以 transaction 讀到的 Firestore 資料為準。
+- 7-ELEVEN/全家附近門市搜尋使用瀏覽器定位與 OpenStreetMap Overpass。定位座標不保存。
+- 人工匯款對帳保留六位末碼、選填匯款時間與伺服器回報時間；`virtualAccount` 固定為 `null`，不串接金流。
+- Firestore collections：`products`（文件 id 為商品 id）、`settings/store`、`orders`。商品狀態使用 `draft` 或 `published`。
+
+## 驗證建議
+
+部署 firestore.rules 後，用管理員登入初始化資料、上架一款商品，再用買家帳號結帳。檢查訂單含買家 uid、交易後庫存減少且不為負數、只能查到自己的訂單；回報末六碼後應變成「待確認收款」。
+
+## 部署
+
+此為靜態網站，可在 GitHub Pages 部署。部署前需把正式 GitHub Pages 網域加入 Firebase Authorized domains，並確認 Firestore Rules 已部署到同一個專案。
+
+
