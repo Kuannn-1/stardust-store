@@ -7,3 +7,5 @@
 @media(max-width:700px){.finder-controls{grid-template-columns:1fr}.store-results{max-height:180px}.checkout-item{font-size:10px}.admin-link{color:#c1c1c7}.auth-state{display:none}.topbar{gap:8px}#auth-button{font-size:9px;padding:0;letter-spacing:0}}
 
 .vip-home-note,.vip-member-note{font-size:11px;color:#c9c6d2;line-height:1.7}.vip-home-note{margin:12px 0 18px}.vip-member-note{border-left:1px solid #777;padding-left:10px}.vip-discount strong{color:#e6d7ff}
+
+.coupon-entry{border:1px solid #303036;padding:12px;margin:0 0 10px}.coupon-entry>div{display:flex;gap:7px;margin-top:7px}.coupon-entry input{min-width:0;flex:1;background:#0d0d0f;border:1px solid #34343a;padding:10px;color:#eee}.coupon-entry button{padding:8px 12px;background:#222228;border:1px solid #444;color:#eee;font-size:10px}.coupon-entry [hidden]{display:none}.coupon-discount strong{color:#e6d7ff}

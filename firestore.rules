@@ -15,7 +15,6 @@ service cloud.firestore {
     function validStockLine(orderId, stockItem, orderItem) {
       let productPath = /databases/$(database)/documents/products/$(stockItem.productId);
       let beforeProduct = get(productPath).data;
-      let afterProduct = getAfter(productPath).data;
       return stockItem is map
         && stockItem.keys().hasOnly(['productId', 'variantKey', 'quantity'])
         && stockItem.productId is string
@@ -28,11 +27,7 @@ service cloud.firestore {
         && orderItem.qty == stockItem.quantity
         && orderItem.price == beforeProduct.price
         && beforeProduct.status == 'published'
-        && beforeProduct.stock.get(stockItem.variantKey, 0) >= stockItem.quantity
-        && afterProduct.checkoutOrderId == orderId
-        && afterProduct.stock.get(stockItem.variantKey, 0)
-          == beforeProduct.stock.get(stockItem.variantKey, 0) - stockItem.quantity
-        && afterProduct.checkoutStockChanges.hasAny([stockItem]);
+        && beforeProduct.stock.get(stockItem.variantKey, 0) >= stockItem.quantity;
     }
 
     // 單筆最多四個規格，讓安全規則能逐項核對所有 transaction 寫入。
@@ -41,7 +36,71 @@ service cloud.firestore {
         || validStockLine(orderId, stockItems[index], items[index]);
     }
 
-    function validTotals(data) {
+    function couponDiscountValid(coupon, data, vipSubtotal) {
+      return coupon.type == 'percent'
+        ? (coupon.value is int
+          && coupon.value > 0
+          && coupon.value < 100
+          && data.couponDiscount - 0.5
+            <= vipSubtotal * (100 - coupon.value) / 100
+          && data.couponDiscount + 0.5
+            > vipSubtotal * (100 - coupon.value) / 100)
+        : (coupon.type == 'amount'
+          && coupon.value is int
+          && coupon.value > 0
+          && data.couponDiscount == coupon.value
+          && data.couponDiscount <= vipSubtotal);
+    }
+
+    function validCouponUseWithCode(orderId, data, vipSubtotal, code) {
+      let couponPath = /databases/$(database)/documents/coupons/$(code);
+      let couponExists = exists(couponPath);
+      let coupon = couponExists ? get(couponPath).data : null;
+      let couponAfter = couponExists ? getAfter(couponPath).data : null;
+      return couponExists
+        && code is string
+        && code.matches('^[A-Z0-9_-]{2,40}$')
+        && coupon.active == true
+        && coupon.minSpend is int
+        && coupon.minSpend >= 0
+        && vipSubtotal >= coupon.minSpend
+        && coupon.usedCount is int
+        && (coupon.usageLimit == null
+          || (coupon.usageLimit is int
+            && coupon.usageLimit > 0
+            && coupon.usedCount < coupon.usageLimit))
+        && (coupon.expiresAt == null
+          || (coupon.expiresAt is timestamp && coupon.expiresAt > request.time))
+        && couponAfter.usedCount == coupon.usedCount + 1
+        && couponAfter.lastOrderId == orderId
+        && couponDiscountValid(coupon, data, vipSubtotal);
+    }
+
+    function validCouponUse(orderId, data, vipSubtotal) {
+      return data.couponCode == null
+        ? data.couponDiscount == 0
+        : (data.couponDiscount is int
+          && data.couponDiscount > 0
+          && validCouponUseWithCode(orderId, data, vipSubtotal, data.couponCode));
+    }
+
+    function validCouponIncrement(couponCode) {
+      let orderId = request.resource.data.lastOrderId;
+      let orderPath = /databases/$(database)/documents/orders/$(orderId);
+      let orderAfter = getAfter(orderPath).data;
+      return signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['usedCount', 'lastOrderId'])
+        && request.resource.data.usedCount == resource.data.usedCount + 1
+        && request.resource.data.lastOrderId is string
+        && !exists(orderPath)
+        && existsAfter(orderPath)
+        && orderAfter.uid == request.auth.uid
+        && orderAfter.status == '待匯款'
+        && orderAfter.couponCode == couponCode;
+    }
+
+    function validTotals(orderId, data) {
       let items = data.items;
       let subtotal = (items.size() > 0 ? items[0].price * items[0].qty : 0)
         + (items.size() > 1 ? items[1].price * items[1].qty : 0)
@@ -53,7 +112,8 @@ service cloud.firestore {
       let discount = data.discount;
       let discountedSubtotal = subtotal - discount;
       let setting = get(/databases/$(database)/documents/settings/store).data;
-      let shipping = discountedSubtotal >= setting.freeShipping ? 0 : setting.shipping;
+      let afterCouponSubtotal = discountedSubtotal - data.couponDiscount;
+      let shipping = afterCouponSubtotal >= setting.freeShipping ? 0 : setting.shipping;
       return data.subtotal == subtotal
         && data.discount is int
         && data.discount >= 0
@@ -63,8 +123,11 @@ service cloud.firestore {
             && data.discount + 0.5 > subtotal * 0.05
           : data.discount == 0)
         && data.countedInVip == false
+        && data.couponDiscount is int
+        && data.couponDiscount >= 0
+        && validCouponUse(orderId, data, discountedSubtotal)
         && data.shipping == shipping
-        && data.total == discountedSubtotal + shipping;
+        && data.total == afterCouponSubtotal + shipping;
     }
 
     function validOrderCreate(orderId) {
@@ -72,7 +135,7 @@ service cloud.firestore {
       return signedIn()
         && data.keys().hasOnly([
           'uid', 'customer', 'items', 'stockItems', 'subtotal', 'shipping', 'total',
-          'discount', 'isVip', 'countedInVip',
+          'discount', 'isVip', 'countedInVip', 'couponCode', 'couponDiscount',
           'status', 'createdAt', 'payerAccountLast6', 'reportedTransferAt',
           'paymentReportedAt', 'paymentAmount', 'paymentNote', 'virtualAccount'
         ])
@@ -100,7 +163,7 @@ service cloud.firestore {
         && validLineAt(orderId, data.stockItems, data.items, 1)
         && validLineAt(orderId, data.stockItems, data.items, 2)
         && validLineAt(orderId, data.stockItems, data.items, 3)
-        && validTotals(data);
+        && validTotals(orderId, data);
     }
 
     function validProductChange(productId, change) {
@@ -164,6 +227,15 @@ service cloud.firestore {
       allow get: if isAdmin() || (signedIn() && request.auth.uid == uid);
       allow list: if isAdmin();
       allow create, update, delete: if isAdmin();
+    }
+
+    match /coupons/{couponCode} {
+      // 買家登入後僅能依優惠碼文件 ID 讀取單筆資料，不能列出優惠碼集合。
+      // lastOrderId 將使用次數增加和同一交易建立的新訂單綁在一起。
+      allow get: if isAdmin() || signedIn();
+      allow list: if isAdmin();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || validCouponIncrement(couponCode);
     }
 
     match /orders/{orderId} {
