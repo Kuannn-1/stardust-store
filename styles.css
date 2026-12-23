@@ -487,3 +487,5 @@ body.checkout-open>.topbar{visibility:hidden!important;pointer-events:none!impor
 #shop .view-all:hover, #shop .view-all:focus-visible { color: #17181a; text-decoration: underline; }
 .product-load-state { grid-column: 1 / -1; padding: 20px; color: #333; }
 .product-load-state button { margin-top: 8px; }
+
+#menu-facebook-login[hidden] { display: none !important; }

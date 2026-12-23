@@ -337,7 +337,7 @@ document.querySelector('#checkout-form').onsubmit=async e=>{
 };
 for(const field of [document.querySelector('#checkout-form').elements.phone])field.addEventListener('input',()=>field.setCustomValidity(''));
 }
-function updateAuthUI(){const state=document.querySelector('#auth-state'),button=document.querySelector('#auth-button'),adminLink=document.querySelector('#admin-link');if(state)state.textContent=currentUser?(isAdminUser?'管理員已登入':currentUser.displayName||currentUser.email||'會員'): '未登入';if(button)button.textContent=currentUser?'登出':'Google 登入';if(adminLink)adminLink.hidden=!isAdminUser;for(const id of ['#menu-line-login','#menu-facebook-login']){const item=document.querySelector(id);if(item)item.hidden=!!currentUser}}
+function updateAuthUI(){const state=document.querySelector('#auth-state'),button=document.querySelector('#auth-button'),adminLink=document.querySelector('#admin-link');if(state)state.textContent=currentUser?(isAdminUser?'管理員已登入':currentUser.displayName||currentUser.email||'會員'): '未登入';if(button)button.textContent=currentUser?'登出':'Google 登入';if(adminLink)adminLink.hidden=!isAdminUser;for(const id of ['#menu-line-login','#menu-facebook-login']){const item=document.querySelector(id);if(item)item.hidden=!!currentUser||(id==='#menu-facebook-login'&&!FACEBOOK_LOGIN_ENABLED)}}
 function googleLoginError(error){return 'Google 登入失敗：'+(error.code==='auth/unauthorized-domain'?'此網址尚未加入 Firebase Authentication 授權網域。':error.message)}
 async function signInGoogle(){try{const credential=await signInWithPopup(auth,googleProvider);currentUser=credential.user;isAdminUser=isAdminEmail(currentUser.email);updateAuthUI();if(IS_ADMIN_PAGE){if(isAdminUser)await openAdminDashboard();else showAdminAccess('forbidden')}else await refreshStoreData();return true}catch(error){if(['auth/popup-blocked','auth/cancelled-popup-request','auth/popup-closed-by-user'].includes(error.code)){try{await signInWithRedirect(auth,googleProvider);return false}catch(redirectError){alert(googleLoginError(redirectError));return false}}alert(googleLoginError(error));return false}}
 async function requireLogin(){if(currentUser)return true;alert('請先以 Google 登入，才能結帳或查詢訂單。');return signInGoogle()}
@@ -570,6 +570,7 @@ if(!IS_ADMIN_PAGE){
 
 // LINE 與 Firebase 供應商登入及綁定。
 const LINE_WORKER_URL='https://stardust-line.stardustbyh2.workers.dev';
+const FACEBOOK_LOGIN_ENABLED=false; // Meta 審核完成後改為 true。
 const FACEBOOK_APP_ID='1725718785831015'; // Facebook 登入需在 Firebase Authentication 啟用。
 const facebookProvider=new FacebookAuthProvider();
 async function lineApi(path,options={}){
@@ -595,7 +596,7 @@ async function startLineLogin(link=false){
 }
 async function firebaseProviderAction(provider,link=false){
   try{
-    if(provider.providerId==='facebook.com'&&!FACEBOOK_APP_ID){alert('Facebook 登入尚未設定。');return}
+    if(provider.providerId==='facebook.com'&&(!FACEBOOK_LOGIN_ENABLED||!FACEBOOK_APP_ID)){alert('Facebook 登入尚未設定。');return}
     if(link&&!auth.currentUser)throw new Error('請先登入');
     if(link)await linkWithPopup(auth.currentUser,provider);
     else await signInWithPopup(auth,provider);
@@ -616,7 +617,7 @@ function addProviderButtons(container,link=false,linked=[]){
     const button=document.createElement('button');button.type='button';button.className='button full auth-provider-button';button.textContent=text;button.disabled=disabled;if(action)button.onclick=action;container.append(button);
   };
   if(link)add(linked.includes('google.com')?'Google 已綁定':'綁定 Google',()=>firebaseProviderAction(new GoogleAuthProvider(),true),linked.includes('google.com'));
-  add(link&&linked.includes('facebook.com')?'Facebook 已綁定':link?'綁定 Facebook':'使用 Facebook 登入',()=>firebaseProviderAction(facebookProvider,link),link&&linked.includes('facebook.com'));
+  if(FACEBOOK_LOGIN_ENABLED)add(link&&linked.includes('facebook.com')?'Facebook 已綁定':link?'綁定 Facebook':'使用 Facebook 登入',()=>firebaseProviderAction(facebookProvider,link),link&&linked.includes('facebook.com'));
   add(link&&linked.includes('line')?'LINE 已綁定':link?'綁定 LINE':'使用 LINE 登入',()=>startLineLogin(link),link&&linked.includes('line'));
 }
 async function renderAccountBindings(page){

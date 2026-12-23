@@ -1,11 +1,11 @@
-const CACHE_NAME = 'stardust-store-static-v37-paid-notify-v34';
+const CACHE_NAME = 'stardust-store-static-v38-google-line-v35';
 const CORE_FILES = [
   './',
   './index.html',
   './admin.html',
-  './admin.css?v=paid-notify-v34',
-  './styles.css?v=paid-notify-v34',
-  './app.js?v=paid-notify-v34',
+  './admin.css?v=google-line-v35',
+  './styles.css?v=google-line-v35',
+  './app.js?v=google-line-v35',
   './assets/favicon.ico',
   './assets/favicon-32.png',
   './assets/icon-180.png',
