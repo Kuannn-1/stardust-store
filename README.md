@@ -34,3 +34,7 @@ Firebase Web config 中的 API key 是用於識別 Firebase 專案的前端設�
 此為靜態網站，可在 GitHub Pages 部署。部署前需把正式 GitHub Pages 網域加入 Firebase Authorized domains，並確認 Firestore Rules 已部署到同一個專案。
 
 
+
+## 門市名稱對照
+
+結帳選擇品牌後按需載入對應的 `data/stores-711.json` 或 `data/stores-familymart.json`。資料整理自 [Cojad/Taiwan-Convenience-Stores-List](https://github.com/Cojad/Taiwan-Convenience-Stores-List)，僅保留品牌、店名與地址。地址無法唯一比對或資料載入失敗時，使用品牌與完整地址供買家修改。更新資料時請重新匯出並確認檔案格式及筆數。
