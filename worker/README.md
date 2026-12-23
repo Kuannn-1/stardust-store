@@ -29,3 +29,4 @@ Worker 以服務帳戶讀寫 `lineIdentities` 與 `lineAccounts`，以原子提�
 純 LINE 登入通常沒有 Firebase email claim。現有補貨通知規則要求此欄位，因此需先綁定具有 Email 的登入方式才能登記補貨。若要支援純 LINE 帳號補貨通知，需另行設計驗證並確認 Rules 變更。
 
 本機語法及基本測試可執行 `node --check worker/src/index.js` 和 `node worker/test.mjs`。實際登入與推播需完成外部平台設定後驗證。
+
