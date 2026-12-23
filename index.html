@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;600;700&family=Noto+Serif+TC:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=pwa-quickadd-v6">
+  <link rel="stylesheet" href="styles.css?v=admin-access-v2">
 </head>
 <body>
   <div class="announcement" aria-label="商店優惠公告"><span id="announcement-text">✦ 滿 NT$2,000 免運 · VIP 95折 ✦</span></div>
@@ -35,6 +35,6 @@
   <section class="modal" id="result-modal"><button class="close modal-close" data-close aria-label="關閉">×</button><p class="eyebrow">ORDER RECEIVED</p><h2>謝謝你的選擇。</h2><p>訂單編號</p><strong class="order-number" id="order-number"></strong><p id="remit-copy"></p><button class="button light full" id="result-done">完成</button></section>
   <section class="modal" id="lookup-modal"><button class="close modal-close" data-close aria-label="關閉">×</button><p class="eyebrow">ORDER LOOKUP</p><h2>查詢訂單</h2><form id="lookup-form"><label>訂單編號<input name="id" required></label><label>訂購電話<input name="phone" required inputmode="tel"></label><button class="button light full">查詢狀態 →</button></form><div id="lookup-result"></div></section>
   <section class="admin" id="admin"><div class="admin-top"><a class="brand" href="#home"><img src="assets/logo-emblem.png" alt=""><span>STARDUST<small>STREETWEAR</small></span></a><button class="close" id="admin-close">×</button></div><div id="admin-access" class="admin-access hidden" role="status" aria-live="polite"></div><div class="admin-content" id="admin-content"><p class="eyebrow">STORE MANAGEMENT</p><h1>商店管理</h1><div class="admin-tabs"><button class="active" data-tab="admin-products">商品管理</button><button data-tab="admin-orders">訂單管理</button><button data-tab="admin-coupons">優惠碼</button><button data-tab="admin-reviews">評價</button><button data-tab="admin-notifications">補貨通知</button><button data-tab="admin-subscribers">新品訂閱</button><button data-tab="admin-members">會員資料</button><button data-tab="admin-settings">商店設定</button></div><div id="admin-products" class="admin-panel"></div><div id="admin-orders" class="admin-panel hidden"></div><div id="admin-coupons" class="admin-panel hidden"></div><div id="admin-reviews" class="admin-panel hidden"></div><div id="admin-notifications" class="admin-panel hidden"></div><div id="admin-subscribers" class="admin-panel hidden"></div><div id="admin-members" class="admin-panel hidden"></div><div id="admin-settings" class="admin-panel hidden"></div></div></section>
-  <script type="module" src="app.js?v=pwa-quickadd-v6"></script>
+  <script type="module" src="app.js?v=admin-access-v2"></script>
 </body>
 </html>
