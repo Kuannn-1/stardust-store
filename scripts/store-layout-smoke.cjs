@@ -7,7 +7,7 @@ const server=http.createServer((req,res)=>{
   try{
     let data=fs.readFileSync(file);
     if(name==='app.js')data=Buffer.from(data.toString().replace(/https:\/\/www\.gstatic\.com\/firebasejs\/[^']+/g,'/mock-firebase.mjs'));
-    if(name==='mock-firebase.mjs')data=Buffer.from(data.toString().replace("colors:['午夜黑']","colors:['午夜黑','米白']") + "\nrecords.set('reviews/test-review',{productId:'test-tee',stars:5,body:'測試評價',visible:true,photo:'data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%221000%22%20height=%221000%22/%3E'});");
+    if(name==='mock-firebase.mjs')data=Buffer.from(data.toString().replace("colors:['午夜黑']","colors:['午夜黑','米白']") + "\nrecords.set('reviews/test-review',{productId:'test-tee',stars:5,body:'測試評價',visible:true,photo:'data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%221000%22%20height=%221000%22/%3E'});\nrecords.set('coupons/WELCOME10',{type:'percent',value:90,minSpend:0,active:true,usedCount:0,usageLimit:null});");
     const ext=path.extname(file),type={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.png':'image/png','.webp':'image/webp','.webmanifest':'application/manifest+json'}[ext]||'application/octet-stream';
     res.writeHead(200,{'Content-Type':type});res.end(data);
   }catch{res.writeHead(404).end()}
@@ -42,21 +42,29 @@ let edge,ws;
     await wait("document.querySelector('#result-modal.product-page-modal.open .detail-title')");
     const layout=await evaluate("(()=>{const m=document.querySelector('#result-modal'),bar=m.querySelector('.product-bottom-bar'),nav=document.querySelector('.mobile-nav'),title=m.querySelector('.detail-title');return {width:innerWidth,height:innerHeight,barBottom:bar.getBoundingClientRect().bottom,nav:getComputedStyle(nav).display,title:getComputedStyle(title).color,html:title.outerHTML,modal:m.className,styles:[...document.styleSheets].map(x=>x.href)}})()");
     assert.equal(layout.width,width);assert.equal(layout.barBottom,layout.height);assert.equal(layout.title,'rgb(23, 24, 26)');if(width===390)assert.equal(layout.nav,'none');
+    const contrast=await evaluate("(()=>{const hint=document.querySelector('.variant-stock-hint strong'),count=document.querySelector('.photo-count');return [getComputedStyle(hint).color,getComputedStyle(count).color]})()");
+    assert.deepEqual(contrast,['rgb(36, 38, 43)','rgb(23, 24, 26)']);
     await evaluate("document.querySelectorAll('.color-chip')[1].click()");
     await wait("document.querySelector('#selected-color').textContent==='米白'");
     await wait("document.querySelector('.store-photo-wall .store-photo-preview')");
     await evaluate("document.querySelector('.store-photo-wall .store-photo-preview').click()");
     await wait("document.querySelector('#store-photo-dialog')?.open");
     await evaluate("document.querySelector('#store-photo-dialog button').click()");
-    await evaluate("(()=>{navigator.share=async()=>{window.shareTest=true};document.querySelector('#product-share').click()})()");
-    await wait("window.shareTest && document.querySelector('#site-notice').classList.contains('show')");
+    await evaluate("(()=>{window.originalMedia=window.matchMedia.bind(window);window.matchMedia=q=>q==='(pointer:coarse)'?{matches:"+ (width===390) +"}:originalMedia(q);Object.defineProperty(navigator,'share',{configurable:true,value:async()=>{window.shareTest=true}});Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.copied=text}}});document.querySelector('#product-share').click()})()");
+    if(width===390)await wait("window.shareTest");
+    else {await wait("window.copied && document.querySelector('#site-notice').textContent==='已複製連結'");assert.ok((await evaluate('window.copied')).includes('#product-test-tee'))}
+    await evaluate("window.matchMedia=window.originalMedia");
     await send('Page.reload');await wait("document.querySelector('#result-modal.product-page-modal.open .detail-title')");
     await evaluate("document.querySelector('#result-modal .product-back').click()");
     await wait("!document.querySelector('#result-modal.open')");
     console.log(width+'px 商品頁、色票、重新整理與購買列 OK');
   }
   await evaluate("document.querySelector('#cart-open').click()");await wait("document.querySelector('#cart-drawer.open')");
+  await evaluate("(()=>{document.querySelector('#drawer-coupon-code').value='WELCOME10';document.querySelector('#drawer-coupon-apply').click()})()");
+  await wait("document.querySelector('#drawer-coupon-message').textContent.includes('已套用 WELCOME10')");
+  const drawerTotal=await evaluate("document.querySelector('#subtotal').textContent");
   await evaluate("document.querySelector('#checkout-open').click()");await wait("document.querySelector('#checkout-modal.open')");
+  assert.equal(await evaluate("document.querySelector('#checkout-totals .checkout-grand strong').textContent"),drawerTotal);assert.ok(drawerTotal.includes('852'));
   await evaluate("(()=>{const b=document.querySelector('#store-brand');b.value='全家';b.dispatchEvent(new Event('change'))})()");
   await wait("document.querySelector('.store-name-suggestions button')");
   assert.ok(await evaluate("Array.from(document.querySelectorAll('.store-name-suggestions button')).every(b=>b.textContent.startsWith('全家'))"));

@@ -1,11 +1,11 @@
-const CACHE_NAME = 'stardust-store-static-v48-store-fixes-v45';
+const CACHE_NAME = 'stardust-store-static-v49-share-totals-v46';
 const CORE_FILES = [
   './',
   './index.html',
   './admin.html',
-  './admin.css?v=store-fixes-v45',
-  './styles.css?v=store-fixes-v45',
-  './app.js?v=store-fixes-v45',
+  './admin.css?v=share-totals-v46',
+  './styles.css?v=share-totals-v46',
+  './app.js?v=share-totals-v46',
   './assets/favicon.ico',
   './assets/favicon-32.png',
   './assets/icon-180.png',
