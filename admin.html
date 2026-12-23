@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f4f4f5">
   <title>STARDUST｜管理員後台</title>
-  <link rel="stylesheet" href="admin.css?v=admin-page-v2">
+  <link rel="stylesheet" href="admin.css?v=admin-page-v3">
 </head>
 <body class="admin-page">
   <a class="admin-return" href="./index.html">← 返回商店</a>
   <main class="admin" id="admin">
-    <div id="admin-access" class="admin-access hidden" role="status" aria-live="polite"></div>
+    <div id="admin-access" class="admin-access" role="status" aria-live="polite"><div class="admin-access-card"><p class="eyebrow">ADMIN ACCESS</p><h1>正在確認登入狀態</h1><p>請稍候，正在確認管理員權限…</p></div></div>
     <section class="admin-content" id="admin-content" hidden>
       <nav class="admin-tabs" aria-label="後台管理分頁">
         <button class="active" data-tab="admin-products">商品管理</button>
@@ -32,6 +32,6 @@
       <section id="admin-settings" class="admin-panel hidden"></section>
     </section>
   </main>
-  <script type="module" src="./app.js?v=admin-page-v2"></script>
+  <script type="module" src="./app.js?v=admin-page-v3"></script>
 </body>
 </html>
