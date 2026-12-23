@@ -1,11 +1,11 @@
-const CACHE_NAME = 'stardust-store-static-v20-checkout-css-parse-v17';
+const CACHE_NAME = 'stardust-store-static-v21-order-cart-colors-v18';
 const CORE_FILES = [
   './',
   './index.html',
   './admin.html',
   './admin.css',
-  './styles.css?v=checkout-css-parse-v17',
-  './app.js?v=checkout-css-parse-v17',
+  './styles.css?v=order-cart-colors-v18',
+  './app.js?v=order-cart-colors-v18',
   './assets/favicon.ico',
   './assets/favicon-32.png',
   './assets/icon-180.png',
