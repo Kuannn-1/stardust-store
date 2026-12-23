@@ -150,12 +150,27 @@ document.querySelector('#admin')?.addEventListener('click',event=>{if(event.targ
 document.querySelectorAll('.admin-tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.admin-tabs button').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.admin-panel').forEach(x=>x.classList.add('hidden'));document.querySelector('#'+b.dataset.tab).classList.remove('hidden')});
 async function renderAdmin(){
   if(!currentUser||currentUser.email?.toLowerCase()!==ADMIN_EMAIL.toLowerCase())throw new Error('只有管理員可以載入後台資料。');isAdminUser=true;
-  await Store.loadProducts();await Store.loadSettings();
-  document.querySelector('#admin-products').innerHTML=`<h2>商品與庫存</h2><button id="new-product">＋ 新增商品</button>${products.map(p=>`<div class="admin-row"><div><strong>${esc(p.name)}</strong><small>${p.status==='draft'?'草稿・未上架':'已上架'}　${money(p.price)}　｜　${p.sizes.map(s=>`${s}:${p.colors.reduce((n,c)=>n+(p.stock[`${s}-${c}`]||0),0)}`).join(' / ')}</small></div><div class="admin-actions"><button data-edit="${p.id}">編輯</button><button data-publish="${p.id}">${p.status==='draft'?'上架':'下架'}</button></div></div>`).join('')}<div id="product-editor"></div>`;
-  document.querySelector('#new-product').onclick=()=>editProduct();
-  document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editProduct(b.dataset.edit));
-  document.querySelectorAll('[data-publish]').forEach(b=>b.onclick=async()=>{let p=products.find(x=>x.id===b.dataset.publish);p.status=isPublished(p)?'draft':'published';try{await Store.saveProduct(p);await renderAdmin()}catch(error){alert('商品更新失敗：'+error.message)}});
-  await renderOrders();await renderCoupons();await renderReviewsAdmin();await renderRestockAdmin();await renderSubscribersAdmin();await renderMembersAdmin();renderSettings();document.querySelectorAll('#admin-content .admin-panel').forEach(panel=>panel.classList.toggle('hidden',panel.id!=='admin-products'));document.querySelectorAll('#admin-content .admin-tabs button').forEach(button=>button.classList.toggle('active',button.dataset.tab==='admin-products'));
+  const showPanelError=(selector,label,error)=>{const panel=document.querySelector(selector);if(panel)panel.innerHTML=`<h2>${label}載入失敗</h2><p class="status">${esc(error?.message||'請檢查網路與 Firestore Rules。')}</p>`;console.error(`${label}載入失敗`,error)};
+  let productLoadError=null;
+  try{await Store.loadProducts()}catch(error){productLoadError=error;products=[];showPanelError('#admin-products','商品管理',error)}
+  try{await Store.loadSettings()}catch(error){showPanelError('#admin-settings','商店設定',error)}
+  if(!productLoadError){
+    document.querySelector('#admin-products').innerHTML=`<h2>商品與庫存</h2><button id="new-product">＋ 新增商品</button>${products.map(p=>`<div class="admin-row"><div><strong>${esc(p.name)}</strong><small>${p.status==='draft'?'草稿・未上架':'已上架'}　${money(p.price)}　｜　${p.sizes.map(s=>`${s}:${p.colors.reduce((n,c)=>n+(p.stock[`${s}-${c}`]||0),0)}`).join(' / ')}</small></div><div class="admin-actions"><button data-edit="${p.id}">編輯</button><button data-publish="${p.id}">${p.status==='draft'?'上架':'下架'}</button></div></div>`).join('')}<div id="product-editor"></div>`;
+    document.querySelector('#new-product').onclick=()=>editProduct();
+    document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editProduct(b.dataset.edit));
+    document.querySelectorAll('[data-publish]').forEach(b=>b.onclick=async()=>{let p=products.find(x=>x.id===b.dataset.publish);p.status=isPublished(p)?'draft':'published';try{await Store.saveProduct(p);await renderAdmin()}catch(error){alert('商品更新失敗：'+error.message)}});
+  }
+  const panels=[
+    ['#admin-orders','訂單管理',renderOrders],
+    ['#admin-coupons','優惠碼',renderCoupons],
+    ['#admin-reviews','評價',renderReviewsAdmin],
+    ['#admin-notifications','補貨通知',renderRestockAdmin],
+    ['#admin-subscribers','新品訂閱',renderSubscribersAdmin],
+    ['#admin-members','會員資料',renderMembersAdmin]
+  ];
+  await Promise.all(panels.map(async([selector,label,render])=>{try{await render()}catch(error){showPanelError(selector,label,error)}}));
+  if(!document.querySelector('#admin-settings h2'))renderSettings();
+  document.querySelectorAll('#admin-content .admin-panel').forEach(panel=>panel.classList.toggle('hidden',panel.id!=='admin-products'));document.querySelectorAll('#admin-content .admin-tabs button').forEach(button=>button.classList.toggle('active',button.dataset.tab==='admin-products'));
 }
 function editProduct(id){
   let p=products.find(x=>x.id===id)||{id:'p'+Date.now(),name:'',category:'上衣',price:0,imageUrl:'',status:'draft',description:'',sizes:['S','M','L'],colors:['黑色'],stock:{'S-黑色':0,'M-黑色':0,'L-黑色':0}};
