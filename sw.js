@@ -1,11 +1,11 @@
-const CACHE_NAME = 'stardust-store-static-v25-nearby-stores-v22';
+const CACHE_NAME = 'stardust-store-static-v26-local-stores-v23';
 const CORE_FILES = [
   './',
   './index.html',
   './admin.html',
-  './admin.css?v=nearby-stores-v22',
-  './styles.css?v=nearby-stores-v22',
-  './app.js?v=nearby-stores-v22',
+  './admin.css?v=local-stores-v23',
+  './styles.css?v=local-stores-v23',
+  './app.js?v=local-stores-v23',
   './assets/favicon.ico',
   './assets/favicon-32.png',
   './assets/icon-180.png',

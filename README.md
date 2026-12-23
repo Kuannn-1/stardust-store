@@ -21,7 +21,7 @@ Firebase Web config 中的 API key 是用於識別 Firebase 專案的前端設�
 - 訪客可看已上架商品並加入購物袋；結帳與訂單查詢需要 Google 登入。
 - 管理員 email 比對 `ADMIN_EMAIL`；只有管理員可看草稿、修改商品/庫存、設定與訂單狀態。
 - 結帳使用 Firestore transaction 一次扣減最多四種商品規格庫存並建立訂單；商品價格與庫存以 transaction 讀到的 Firestore 資料為準。
-- 7-ELEVEN/全家附近門市搜尋使用瀏覽器定位與 OpenStreetMap Overpass。定位座標不保存。
+- 7-ELEVEN/全家附近門市搜尋使用瀏覽器定位與本機門市資料座標計算距離。定位座標不保存。
 - 人工匯款對帳保留六位末碼、選填匯款時間與伺服器回報時間；`virtualAccount` 固定為 `null`，不串接金流。
 - Firestore collections：`products`（文件 id 為商品 id）、`settings/store`、`orders`。商品狀態使用 `draft` 或 `published`。
 
@@ -38,3 +38,9 @@ Firebase Web config 中的 API key 是用於識別 Firebase 專案的前端設�
 ## 門市名稱對照
 
 結帳選擇品牌後按需載入對應的 `data/stores-711.json` 或 `data/stores-familymart.json`。資料整理自 [Cojad/Taiwan-Convenience-Stores-List](https://github.com/Cojad/Taiwan-Convenience-Stores-List)，僅保留品牌、店名與地址。地址無法唯一比對或資料載入失敗時，使用品牌與完整地址供買家修改。更新資料時請重新匯出並確認檔案格式及筆數。
+
+## 門市座標更新
+
+門市座標來自 [7-ELEVEN 電子地圖](https://emap.pcsc.com.tw/) 與 [全家店鋪地圖](https://family.map.com.tw/)，以正規化地址對照既有門市清單。無法唯一對照的門市保留原資料，不參與附近排序。
+
+執行 `node scripts/update-store-coordinates.cjs` 可接續暫存的批次資料。需要重新下載時加上 `--refresh`。程式限制請求頻率，完整更新可能需要數分鐘。更新後請檢查筆數與來源服務使用條款。
