@@ -552,7 +552,7 @@ async function openAdminDashboard(){
 }
 function syncFloatingChrome(){const page=document.querySelector('#member-page'),admin=document.querySelector('#admin'),hide=!!((page&&!page.hidden&&!page.classList.contains('hidden'))||document.querySelector('.modal.open')||document.querySelector('#overlay.show')||admin?.classList.contains('open'));for(const element of document.querySelectorAll('#line-float,.subscribe-form')){if(hide){element.style.setProperty('display','none','important');element.style.setProperty('visibility','hidden','important');element.style.setProperty('pointer-events','none','important')}else{element.style.removeProperty('display');element.style.removeProperty('visibility');element.style.removeProperty('pointer-events')}}}
 function clearStoreNavigationOverlays(){document.querySelector('#menu-panel')?.classList.remove('open');document.querySelector('#overlay')?.classList.remove('show');document.querySelector('#cart-drawer')?.classList.remove('open');document.querySelectorAll('.modal.open').forEach(modal=>modal.classList.remove('open','product-page-modal'));document.body.classList.remove('cart-open','member-page-open');document.body.style.overflow=''}
-function returnToStore(){clearStoreNavigationOverlays();const page=document.querySelector('#member-page');page?.classList.add('hidden');if(page)page.hidden=true;page?.replaceChildren();const home=document.querySelector('#home');if(home)home.hidden=false;const footer=document.querySelector('footer');if(footer)footer.hidden=false;document.querySelectorAll('.mobile-nav .active').forEach(item=>item.classList.remove('active'));document.querySelector('.mobile-nav a[href="#home"]')?.classList.add('active');syncFloatingChrome();window.scrollTo(0,0)}
+function returnToStore(){const notifications=document.querySelector("#member-notifications-panel");if(notifications)notifications.hidden=true;clearStoreNavigationOverlays();const page=document.querySelector('#member-page');page?.classList.add('hidden');if(page)page.hidden=true;page?.replaceChildren();const home=document.querySelector('#home');if(home)home.hidden=false;const footer=document.querySelector('footer');if(footer)footer.hidden=false;document.querySelectorAll('.mobile-nav .active').forEach(item=>item.classList.remove('active'));document.querySelector('.mobile-nav a[href="#home"]')?.classList.add('active');syncFloatingChrome();window.scrollTo(0,0)}
 async function openMemberAreaBase(){const page=document.querySelector('#member-page');clearStoreNavigationOverlays();document.body.classList.add('member-page-open');document.querySelector('#home').hidden=true;document.querySelector('footer').hidden=true;page.hidden=false;page.classList.remove('hidden');page.innerHTML='<div class="member-entry"><p class="eyebrow">MEMBER ORBIT</p><h2>會員中心</h2><p>載入會員資料中…</p></div>';syncFloatingChrome();document.querySelectorAll('.mobile-nav .active').forEach(item=>item.classList.remove('active'));document.querySelector('#mobile-member-open')?.classList.add('active');window.scrollTo(0,0);if(!currentUser){page.innerHTML='<div class="member-entry"><p class="eyebrow">MEMBER ORBIT</p><h2>會員中心</h2><p>登入後查看累積消費、VIP 進度、歷史訂單與收藏。</p><button id="member-page-login" class="button light full">Google 登入</button></div>';page.querySelector('#member-page-login').onclick=async()=>{if(await signInGoogle()&&currentUser)await openMemberArea()};return}try{await openMemberAreaCurrent();if(!page.childElementCount)throw new Error('會員資料尚未載入。');let logout=page.querySelector('#member-page-signout');if(!logout){logout=document.createElement('button');logout.id='member-page-signout';logout.type='button';logout.className='button light full member-signout';logout.textContent='登出';page.append(logout)}logout.onclick=async()=>{try{await signOut(auth);currentUser=null;isAdminUser=false;updateAuthUI();await openMemberArea()}catch(error){alert('登出失敗：'+error.message)}}}catch(error){page.innerHTML='<div class="member-entry"><p class="eyebrow">MEMBER ORBIT</p><h2>會員中心</h2><p>會員資料暫時無法載入，請檢查網路後重試。</p><button id="member-page-retry" class="button light full">重新載入</button></div>';page.querySelector('#member-page-retry').onclick=()=>openMemberArea()}}
 function isMaleColor(color){return /黑|black|炭|午夜|midnight/i.test(String(color||''))}
 function colorSwatchClass(color){return isMaleColor(color)?'chip-black':'chip-offwhite'}
@@ -667,6 +667,8 @@ async function renderAccountBindings(page){
   addProviderButtons(buttons,true,linked);
 }
 async function openMemberArea(){
+  const notificationPanel=document.querySelector("#member-notifications-panel");
+  if(notificationPanel){notificationPanel.hidden=!currentUser;if(currentUser)void renderMemberNotifications(notificationPanel)}
   await openMemberAreaBase();
   const page=document.querySelector('#member-page');
   if(page.hidden)return;
@@ -675,7 +677,7 @@ async function openMemberArea(){
     if(entry&&!entry.querySelector('.auth-provider-options')){
       const options=document.createElement('div');options.className='auth-provider-options';entry.append(options);addProviderButtons(options);
     }
-  }else {await renderMemberNotifications(page);await renderAccountBindings(page);await renderPointHistory(page)}
+  }else {await renderAccountBindings(page);await renderPointHistory(page)}
 }
 async function notifyLineOrder(orderId,event){
   if(!['created','paid','shipped','arrived'].includes(event)){console.warn('LINE 通知事件無效');return}
@@ -978,7 +980,7 @@ function notificationReadKey(uid){return 'stardust_read_notifications_'+uid}
 function readNotificationKeys(uid){
   try{return new Set(JSON.parse(localStorage.getItem(notificationReadKey(uid))||'[]'))}catch{return new Set()}
 }
-async function renderMemberNotifications(page=document.querySelector('#member-page')){
+async function renderMemberNotifications(page=document.querySelector('#member-notifications-panel')){
   const user=auth.currentUser;
   if(!user||!page||page.hidden)return;
   let section=page.querySelector('.member-notifications');
@@ -1023,8 +1025,8 @@ onAuthStateChanged(auth,user=>{
   memberNotificationSubscriptions=[];
   if(!user||IS_ADMIN_PAGE)return;
   const refresh=()=>{
-    const page=document.querySelector('#member-page');
-    if(page?.classList.contains('member-page')&&!page.hidden&&page.querySelector('.member-notifications'))void renderMemberNotifications(page);
+    const panel=document.querySelector('#member-notifications-panel');
+    if(panel&&!panel.hidden)void renderMemberNotifications(panel);
   };
   for(const name of ['orders','returnRequests']){
     memberNotificationSubscriptions.push(onSnapshot(query(collection(db,name),where('uid','==',user.uid)),refresh,
