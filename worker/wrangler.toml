@@ -6,7 +6,7 @@ compatibility_date = "2026-12-01"
 LINE_LOGIN_CHANNEL_ID = "2013392221"
 LINE_MESSAGING_CHANNEL_ID = "2013392224"
 FIREBASE_PROJECT_ID = "stardust-store-b343e"
-APP_URL = "https://stardustbyh2.com/"
+APP_URL = "https://stardustbyh2.com"
 # 與前台及 Firestore 管理員名單一致
 ADMIN_EMAILS = "bearhsu1120@gmail.com,stardustbyh2@gmail.com,cynthia296844@gmail.com"
 

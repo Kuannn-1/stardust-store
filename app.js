@@ -479,7 +479,7 @@ if(!IS_ADMIN_PAGE){
 
 // LINE 與 Firebase 供應商登入及綁定。
 const LINE_WORKER_URL='https://stardust-line.stardustbyh2.workers.dev';
-const FACEBOOK_APP_ID=''; // TODO 請填 Facebook App ID，並在 Firebase Authentication 啟用 Facebook。
+const FACEBOOK_APP_ID='1725718785831015'; // Facebook 登入需在 Firebase Authentication 啟用。
 const facebookProvider=new FacebookAuthProvider();
 async function lineApi(path,options={}){
   const response=await fetch(LINE_WORKER_URL+path,options);

@@ -469,3 +469,15 @@ body.checkout-open>.topbar{visibility:hidden!important;pointer-events:none!impor
 .detail-inventory[hidden]{display:none!important}
 .variant-stock-track{display:block;height:6px;margin-top:6px;border-radius:10px;background:#dedee1;overflow:hidden}
 .variant-stock-track i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#777b84,#b5b8c0)}
+
+/* 捲動至商品區時避開固定頁首。 */
+#shop{scroll-margin-top:92px}
+@media(max-width:700px){#shop{scroll-margin-top:76px}}
+@media(min-width:1024px){
+  #products.product-grid:has(> .product-card:nth-child(3):last-child){
+    grid-template-columns:repeat(3,minmax(0,1fr));max-width:1100px;margin-inline:auto
+  }
+  #products.product-grid:has(> .product-card:nth-child(2):last-child){
+    grid-template-columns:repeat(2,minmax(0,1fr));max-width:740px;margin-inline:auto
+  }
+}
