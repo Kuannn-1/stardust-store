@@ -1,7 +1,7 @@
 // 使用 Firebase CDN ES module，免安裝套件。
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
 import { getAuth, GoogleAuthProvider, FacebookAuthProvider, linkWithPopup, linkWithRedirect, signInWithCustomToken, reload, getRedirectResult, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
-import { getFirestore, collection, collectionGroup, doc, getDoc, getDocs, query, where, setDoc, updateDoc, deleteDoc, runTransaction, serverTimestamp, onSnapshot } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
+import { getFirestore, collection, collectionGroup, doc, getDoc, getDocs, getDocsFromServer, query, where, setDoc, updateDoc, deleteDoc, runTransaction, serverTimestamp, onSnapshot } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
 
 const firebaseConfig={apiKey:'AIzaSyAfQnfq9KQIOwveCZB_YNk967s2286EaDE',authDomain:'stardust-store-b343e.firebaseapp.com',projectId:'stardust-store-b343e',storageBucket:'stardust-store-b343e.firebasestorage.app',messagingSenderId:'232207831255',appId:'1:232207831255:web:d4f98e008d7d38561a2092'};
 // 管理員白名單需與 firestore.rules 的 isAdmin() 完全一致。
@@ -11,7 +11,21 @@ const firebaseApp=initializeApp(firebaseConfig),auth=getAuth(firebaseApp),db=get
 const Store={
  cart(){try{return JSON.parse(localStorage.getItem('stardust_cart')||'[]')}catch{return []}},
  saveCart(value){localStorage.setItem('stardust_cart',JSON.stringify(value))},
- async loadProducts(){productsLoaded=false;const base=collection(db,'products'),snap=isAdminUser?await getDocs(base):await getDocs(query(base,where('status','==','published')));products=snap.docs.map(d=>({...d.data(),id:d.id}));productsLoaded=true;return products},
+ async loadProducts(includeDrafts=false){
+  const request=++productRequestVersion;
+  productsLoaded=false;productLoadError=null;
+  try{
+    const base=collection(db,'products');
+    const source=includeDrafts&&isAdminUser?base:query(base,where('status','==','published'));
+    const snap=await getDocsFromServer(source);
+    if(request!==productRequestVersion)return products;
+    products=snap.docs.map(d=>({...d.data(),id:d.id}));
+    productsLoaded=true;return products;
+  }catch(error){
+    if(request===productRequestVersion){products=[];productLoadError=error}
+    throw error;
+  }
+},
  async loadSettings(){const snap=await getDoc(doc(db,'settings','store'));settings=snap.exists()?snap.data():{};settingsDocumentExists=snap.exists();return settings},
  async loadMember(){if(!currentUser){memberTotalSpent=0;return 0}const snap=await getDoc(doc(db,'members',currentUser.uid));memberTotalSpent=snap.exists()?Number(snap.data().totalSpent)||0:0;return memberTotalSpent},
  async getCoupon(code){const snap=await getDoc(doc(db,'coupons',code));return snap.exists()?{...snap.data(),code:snap.id}:null},
@@ -37,10 +51,59 @@ const Store={
  async orders(){const base=collection(db,'orders'),snap=isAdminUser?await getDocs(base):await getDocs(query(base,where('uid','==',currentUser.uid)));return snap.docs.map(d=>({...d.data(),id:d.id}))},
  async saveProduct(product){if(!isAdminUser)throw new Error('只有管理員可以修改商品。');const {id,checkoutOrderId,checkoutStockChanges,...data}=product;await setDoc(doc(db,'products',id),data)},
  async saveSettings(value){if(!isAdminUser)throw new Error('只有管理員可以修改設定。');await setDoc(doc(db,'settings','store'),value)},
-  async updateOrderStatus(id,status){if(!isAdminUser)throw new Error('只有管理員可以更新訂單狀態。');const orderRef=doc(db,'orders',id);return runTransaction(db,async transaction=>{const orderSnapshot=await transaction.get(orderRef);if(!orderSnapshot.exists())throw new Error('找不到這筆訂單。');const order=orderSnapshot.data(),wasCounted=order.countedInVip===true,shouldCount=status==='已付款'||status==='備貨中'||status==='已出貨'||status==='已到貨'||status==='已完成';let countedInVip=wasCounted;if(!wasCounted&&shouldCount){countedInVip=true;const memberRef=doc(db,'members',order.uid),memberSnapshot=await transaction.get(memberRef),total=memberSnapshot.exists()?Number(memberSnapshot.data().totalSpent)||0:0;transaction.set(memberRef,{totalSpent:total+Math.max(0,Number(order.subtotal)-Number(order.discount||0)),updatedAt:serverTimestamp()},{merge:true})}else if(wasCounted&&status==='已取消'){countedInVip=false;const memberRef=doc(db,'members',order.uid),memberSnapshot=await transaction.get(memberRef),total=memberSnapshot.exists()?Number(memberSnapshot.data().totalSpent)||0:0;transaction.set(memberRef,{totalSpent:Math.max(0,total-Math.max(0,Number(order.subtotal)-Number(order.discount||0))),updatedAt:serverTimestamp()},{merge:true})}else if(!shouldCount&&wasCounted){countedInVip=false;const memberRef=doc(db,'members',order.uid),memberSnapshot=await transaction.get(memberRef),total=memberSnapshot.exists()?Number(memberSnapshot.data().totalSpent)||0:0;transaction.set(memberRef,{totalSpent:Math.max(0,total-Math.max(0,Number(order.subtotal)-Number(order.discount||0))),updatedAt:serverTimestamp()},{merge:true})}transaction.update(orderRef,{status,countedInVip});return {...order,id,previousStatus:order.status,status}})},
+  async updateOrderStatus(id,status){
+    if(!isAdminUser)throw new Error('只有管理員可以更新訂單狀態。');
+    const orderRef=doc(db,'orders',id);
+    return runTransaction(db,async transaction=>{
+      const snapshot=await transaction.get(orderRef);
+      if(!snapshot.exists())throw new Error('找不到這筆訂單。');
+      const order=snapshot.data(),wasCounted=order.countedInVip===true;
+      if(order.status===status)return {...order,id,previousStatus:order.status,status};
+      const paidStatuses=['已付款','備貨中','已出貨','已到貨','已完成'];
+      const shouldCount=paidStatuses.includes(status);
+      const wasRestored=order.stockRestored===true;
+      const restore=status==='已取消'&&!wasRestored;
+      const reserve=status!=='已取消'&&wasRestored;
+      const memberRef=doc(db,'members',order.uid);
+      const memberSnapshot=wasCounted!==shouldCount?await transaction.get(memberRef):null;
+      // 所有讀取先完成，再寫入庫存、會員與訂單。
+      const groups=new Map();
+      if(restore||reserve){
+        for(const item of order.stockItems||[]){
+          if(!item.productId||!item.variantKey||!Number.isInteger(item.quantity)||item.quantity<=0)throw new Error('訂單庫存明細不完整，請人工核對。');
+          if(!groups.has(item.productId))groups.set(item.productId,[]);
+          groups.get(item.productId).push(item);
+        }
+        if(!groups.size)throw new Error('訂單缺少庫存明細，請人工核對。');
+      }
+      const stocks=[];
+      for(const [productId,items] of groups){
+        const ref=doc(db,'products',productId),product=await transaction.get(ref);
+        if(!product.exists())throw new Error('商品不存在，無法調整庫存。');
+        const stock={...(product.data().stock||{})};
+        for(const item of items){
+          const current=Number(stock[item.variantKey]||0);
+          const next=current+(restore?item.quantity:-item.quantity);
+          if(next<0)throw new Error('庫存不足，無法恢復此訂單。');
+          stock[item.variantKey]=next;
+        }
+        stocks.push({ref,stock});
+      }
+      for(const {ref,stock} of stocks)transaction.update(ref,{stock});
+      if(memberSnapshot){
+        const total=memberSnapshot.exists()?Number(memberSnapshot.data().totalSpent)||0:0;
+        const amount=Math.max(0,Number(order.subtotal)-Number(order.discount||0)-Number(order.couponDiscount||0));
+        transaction.set(memberRef,{totalSpent:Math.max(0,total+(shouldCount?amount:-amount)),updatedAt:serverTimestamp()},{merge:true});
+      }
+      const stockRestored=restore?true:reserve?false:wasRestored;
+      transaction.update(orderRef,{status,countedInVip:shouldCount,stockRestored});
+      return {...order,id,previousStatus:order.status,status};
+    });
+  },
  async reportPayment(orderId,report){await updateDoc(doc(db,'orders',orderId),{payerAccountLast6:report.payerAccountLast6,reportedTransferAt:report.reportedTransferAt,paymentReportedAt:serverTimestamp(),paymentAmount:report.paymentAmount,paymentNote:report.paymentNote,status:'待確認收款'})},
  async placeOrder(lines,customer){if(!settingsDocumentExists||!Number.isFinite(Number(settings.shipping))||!Number.isFinite(Number(settings.freeShipping)))throw new Error('正式商店運費設定尚未載入，暫時無法結帳。');const id='SD'+taipeiDateParts()+'-'+Math.random().toString(36).slice(2,8).toUpperCase(),orderRef=doc(db,'orders',id),groups=new Map();for(const line of lines){if(!groups.has(line.productId))groups.set(line.productId,[]);const rows=groups.get(line.productId),variantKey=`${line.size}-${line.color}`,existing=rows.find(x=>x.variantKey===variantKey);if(existing)existing.quantity+=line.qty;else rows.push({variantKey,quantity:line.qty})}const stockItems=lines.map(line=>({productId:line.productId,variantKey:`${line.size}-${line.color}`,quantity:line.qty}));if(stockItems.length>4)throw new Error('單筆訂單最多 4 種商品規格，請分開下單。');return runTransaction(db,async transaction=>{const memberSnapshot=await transaction.get(doc(db,'members',currentUser.uid));memberTotalSpent=memberSnapshot.exists()?Number(memberSnapshot.data().totalSpent)||0:0;const couponCode=appliedCoupon?.code||null,couponRef=couponCode?doc(db,'coupons',couponCode):null,couponSnapshot=couponRef?await transaction.get(couponRef):null;const snapshots=new Map();for(const productId of groups.keys()){const ref=doc(db,'products',productId);snapshots.set(productId,{ref,snapshot:await transaction.get(ref)})}let subtotal=0;const savedItems=lines.map(line=>{const snapshot=snapshots.get(line.productId).snapshot;if(!snapshot.exists())throw new Error('商品已不存在，請重新整理商品列表。');const product=snapshot.data();if(product.status!=='published')throw new Error(`${product.name} 已下架，請移除後再結帳。`);const price=effectiveProductPrice(product);if(price!==line.price)throw new Error("商品特賣價格已變更，請重新確認金額後送出。");subtotal+=price*line.qty;return {productId:line.productId,name:product.name,size:line.size,color:line.color,qty:line.qty,price}});const isVip=memberTotalSpent>=10000,discount=isVip?Math.round(subtotal*0.05):0,discountedSubtotal=subtotal-discount;let couponDiscount=0;if(couponCode){if(!couponSnapshot?.exists())throw new Error('優惠碼不存在或已移除，請重新套用。');const coupon=couponSnapshot.data(),expiresAt=coupon.expiresAt?.toDate?coupon.expiresAt.toDate():coupon.expiresAt?new Date(coupon.expiresAt):null;if(coupon.ownerUid&&coupon.ownerUid!==currentUser.uid)throw new Error('此優惠碼專屬其他會員。');if(!coupon.active)throw new Error('此優惠碼目前未啟用。');if(expiresAt&&expiresAt.getTime()<=Date.now())throw new Error('此優惠碼已過期。');if(discountedSubtotal<Number(coupon.minSpend||0))throw new Error('未達此優惠碼最低消費。');if(coupon.usageLimit!=null&&Number(coupon.usedCount||0)>=Number(coupon.usageLimit))throw new Error('此優惠碼已達使用上限。');couponDiscount=coupon.type==='percent'?Math.round(discountedSubtotal*(100-Number(coupon.value))/100):Number(coupon.value);if(couponDiscount<=0||couponDiscount>discountedSubtotal)throw new Error('優惠碼折扣不可超過折扣後商品小計。');transaction.update(couponRef,{usedCount:Number(coupon.usedCount||0)+1,lastOrderId:id})}const finalSubtotal=discountedSubtotal-couponDiscount,shipping=finalSubtotal>=settings.freeShipping?0:Number(settings.shipping);for(const [productId,changes] of groups){const {ref,snapshot}=snapshots.get(productId),product=snapshot.data(),stock={...(product.stock||{})};for(const change of changes){if((Number(stock[change.variantKey])||0)<change.quantity)throw new Error(`${product.name} ${change.variantKey.replace('-',' / ')} 庫存不足，請調整購物袋。`);stock[change.variantKey]-=change.quantity}transaction.update(ref,{stock,checkoutOrderId:orderRef.id,checkoutStockChanges:changes.map(change=>({productId,...change}))})}const order={uid:currentUser.uid,customer,items:savedItems,stockItems,subtotal,discount,isVip,countedInVip:false,couponCode,couponDiscount,shipping,total:finalSubtotal+shipping,status:'待匯款',createdAt:serverTimestamp(),payerAccountLast6:null,reportedTransferAt:null,paymentReportedAt:null,paymentAmount:null,paymentNote:'',virtualAccount:null};transaction.set(orderRef,order);return {...order,id:orderRef.id,createdAt:new Date()}})}
 };
+let productRequestVersion=0,productLoadError=null;
 let products=[],productsLoaded=false,settings={},cart=Store.cart(),category='全部',editing=null,currentUser=null,isAdminUser=false,settingsDocumentExists=false,memberTotalSpent=0,appliedCoupon=null,couponAdminEditing=null,favoriteIds=[],memberProfile=null,deepLinkHandled=false,orderNotificationsUnsubscribe=null,recentViewIds=(()=>{try{return JSON.parse(localStorage.getItem('stardust_recent')||'[]')}catch{return []}})();
 function isPublished(product){return product.status==='published'}
 // 訂單編號與各頁日期共用台北時區。
@@ -90,11 +153,22 @@ function recordRecent(productId){recentViewIds=[productId,...recentViewIds.filte
 function taipeiYearMonth(){const parts=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Taipei',year:'numeric',month:'numeric'}).formatToParts(new Date()),value=type=>Number(parts.find(part=>part.type===type).value);return{year:value('year'),month:value('month')}}
 const money=n=>'NT$ '+Number(n).toLocaleString('en-US');
 const ORDER_MAIL_WORKER='https://stardust-mail.stardustbyh2.workers.dev';
-async function sendOrderEmail(to,subject,text){if(!to)return;try{const response=await fetch(ORDER_MAIL_WORKER,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({to,subject,text})});if(!response.ok)throw new Error(`Worker HTTP ${response.status}`)}catch(error){console.error('訂單 Email 通知寄送失敗：',error)}}
+async function sendOrderEmail(orderId,event){
+  try{
+    if(!auth.currentUser)throw new Error('尚未登入');
+    const token=await auth.currentUser.getIdToken();
+    const response=await fetch(ORDER_MAIL_WORKER,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({orderId,event}),keepalive:true});
+    if(!response.ok)throw new Error('Worker HTTP '+response.status+' '+(await response.text()).slice(0,300));
+  }catch(error){console.error('訂單 Email 通知寄送失敗', {orderId,event,error})}
+}
 function orderMailItems(order){return (order.items||[]).map(item=>`- ${item.name}｜${item.color} / ${item.size} × ${item.qty}｜${money(Number(item.price)*Number(item.qty))}`).join('\n')||'（無商品明細）'}
 function orderReceiptEmailText(order){return [`Stardust 已收到你的訂單。`,`訂單編號：${order.id}`,'','商品明細：',orderMailItems(order),'',`商品小計：${money(order.subtotal)}`,order.discount?`VIP 折扣：-${money(order.discount)}`:'',order.couponCode?`優惠碼 ${order.couponCode} 折抵：-${money(order.couponDiscount||0)}`:'',`運費：${Number(order.shipping)?money(order.shipping):'免運'}`,`應付金額：${money(order.total)}`,'',`取貨超商：${order.customer.storeBrand||''}`,`取貨門市：${order.customer.store||''}`,'','匯款資訊：',`銀行：${settings.bank||''}（${settings.bankCode||''}）`,`帳號：${settings.account||''}`,`戶名：${settings.holder||''}`,`匯款備註請填訂單編號：${order.id}`,'請於 3 日內完成匯款。匯款後請至訂單查詢回報匯款帳號末六碼與匯款金額。'].filter(Boolean).join('\n')}
 function adminOrderEmailText(order){return [`收到新訂單：${order.id}`,`買家：${order.customer.name||''}`,`Email：${order.customer.email||''}`,`電話：${order.customer.phone||''}`,'','商品明細：',orderMailItems(order),'',`商品小計：${money(order.subtotal)}`,`折扣：${money(Number(order.discount||0)+Number(order.couponDiscount||0))}`,`運費：${Number(order.shipping)?money(order.shipping):'免運'}`,`應付金額：${money(order.total)}`,`取貨門市：${order.customer.storeBrand||''}・${order.customer.store||''}`].join('\n')}
-function notifyOrderStatusEmail(order,status){if(order?.previousStatus!==status&&(status==='已出貨'||status==='已到貨'))void notifyLineOrder(order.id,status==='已出貨'?'shipped':'arrived');if(!order?.customer?.email||order.previousStatus===status)return;if(status==='已付款')void sendOrderEmail(order.customer.email,`Stardust 付款確認｜訂單編號 ${order.id}`,`訂單 ${order.id} 已確認收款，我們正在準備出貨。\n應付金額：${money(order.total)}\n取貨門市：${order.customer.storeBrand||''}・${order.customer.store||''}`);if(status==='已出貨')void sendOrderEmail(order.customer.email,`Stardust 已出貨｜訂單編號 ${order.id}`,`訂單 ${order.id} 已出貨。\n取貨超商：${order.customer.storeBrand||''}\n取貨門市：${order.customer.store||''}\n應付金額：${money(order.total)}`)}
+function notifyOrderStatusEmail(order,status){
+  if(order?.previousStatus===status)return;
+  if(status==='已出貨'||status==='已到貨')void notifyLineOrder(order.id,status==='已出貨'?'shipped':'arrived');
+  if(status==='已付款'||status==='已出貨')void sendOrderEmail(order.id,status==='已付款'?'paid':'shipped');
+}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function productImageLegacy(p,className='product-photo'){return `<img class="${className}" src="${esc(p.imageUrl||'assets/product-tee.webp')}" alt="${esc(p.name)}" loading="lazy">`}
 function renderFilters(){let cats=['全部','帽T・衛衣','T-SHIRT','外套','褲子','配件'];document.querySelector('#filters').innerHTML=cats.map(c=>`<button class="filter ${c===category?'active':''}" data-category="${esc(c)}">${esc(c)}</button>`).join('');document.querySelectorAll('.filter').forEach(b=>b.onclick=()=>{category=b.dataset.category;renderFilters();renderProducts()})}
@@ -256,11 +330,10 @@ document.querySelector('#checkout-form').onsubmit=async e=>{
   let order;
    try{order=await Store.placeOrder(data.map(x=>({productId:x.productId,name:x.product.name,size:x.size,color:x.color,qty:x.qty,price:x.product.price})),customer)}catch(error){alert(`訂單未建立：${error.message||error}`);await refreshStoreData();if(document.querySelector('#checkout-modal')?.classList.contains('open'))renderCheckoutSummary();return}
    void notifyLineOrder(order.id,'created');
-   void sendOrderEmail(customer.email,`Stardust 訂單已收到｜訂單編號 ${order.id}`,orderReceiptEmailText(order));
-   void sendOrderEmail('stardustbyh2@gmail.com',`Stardust 新訂單通知｜訂單編號 ${order.id}`,adminOrderEmailText(order));
+   void sendOrderEmail(order.id,'created');
   cart=[];appliedCoupon=null;Store.saveCart(cart);renderCart();
-  await Store.loadProducts();renderProducts();
   showOrderConfirmation(order,form);
+  void Store.loadProducts().then(()=>renderProducts()).catch(error=>{console.error('商品庫存重新載入失敗',error);renderProducts()});
 };
 for(const field of [document.querySelector('#checkout-form').elements.phone])field.addEventListener('input',()=>field.setCustomValidity(''));
 }
@@ -269,7 +342,12 @@ function googleLoginError(error){return 'Google 登入失敗：'+(error.code==='
 async function signInGoogle(){try{const credential=await signInWithPopup(auth,googleProvider);currentUser=credential.user;isAdminUser=isAdminEmail(currentUser.email);updateAuthUI();if(IS_ADMIN_PAGE){if(isAdminUser)await openAdminDashboard();else showAdminAccess('forbidden')}else await refreshStoreData();return true}catch(error){if(['auth/popup-blocked','auth/cancelled-popup-request','auth/popup-closed-by-user'].includes(error.code)){try{await signInWithRedirect(auth,googleProvider);return false}catch(redirectError){alert(googleLoginError(redirectError));return false}}alert(googleLoginError(error));return false}}
 async function requireLogin(){if(currentUser)return true;alert('請先以 Google 登入，才能結帳或查詢訂單。');return signInGoogle()}
 async function requireAdmin(){if(!await requireLogin())return false;if(!isAdminUser){alert('目前登入帳號不是管理員，請改用 Firebase 專案支援電子郵件對應的 Google 帳號。');return false}return true}
-async function refreshStoreData(){await Store.loadProducts();await Store.loadSettings();await Store.loadMember();await Store.loadFavorites();memberProfile=await Store.profile();if(memberProfile&&Number(memberProfile.birthdayMonth)===taipeiYearMonth().month){try{await Store.ensureBirthdayCoupon(memberProfile.birthdayMonth)}catch(error){console.error('生日優惠碼建立失敗',error)}}renderFilters();renderProducts();renderCart();renderLineLink();renderHero();if(!settingsDocumentExists)document.querySelector('#draft-note').textContent='商店設定尚未建立，商品仍以 Firestore 已上架資料為準。';if(!deepLinkHandled&&location.hash.startsWith('#product-')){deepLinkHandled=true;showProduct(decodeURIComponent(location.hash.slice(9)))}}
+async function refreshStoreData(){
+  const loading=Store.loadProducts();renderProducts();
+  try{await loading}catch(error){renderProducts();throw error}
+  renderFilters();renderProducts();
+  try{await Store.loadSettings();await Store.loadMember();await Store.loadFavorites();memberProfile=await Store.profile()}catch(error){console.warn('商店設定或會員資料載入失敗',error)}
+if(memberProfile&&Number(memberProfile.birthdayMonth)===taipeiYearMonth().month){try{await Store.ensureBirthdayCoupon(memberProfile.birthdayMonth)}catch(error){console.error('生日優惠碼建立失敗',error)}}renderFilters();renderProducts();renderCart();renderLineLink();renderHero();if(!deepLinkHandled&&location.hash.startsWith('#product-')){deepLinkHandled=true;showProduct(decodeURIComponent(location.hash.slice(9)))}}
 onAuthStateChanged(auth,user=>{
   if(orderNotificationsUnsubscribe){orderNotificationsUnsubscribe();orderNotificationsUnsubscribe=null}
   if(currentUser?.uid!==user?.uid)appliedCoupon=null;
@@ -290,7 +368,7 @@ onAuthStateChanged(auth,user=>{
   }).catch(error=>{
     console.error('Firestore 商店資料載入失敗',error);
     renderFilters();renderProducts();
-    document.querySelector('#draft-note').textContent='⚠️ 無法載入 Firestore 商店資料，請檢查網路與資料庫權限後重試。'
+    // 商品載入錯誤由商品區顯示，其他資料錯誤不覆蓋商品。
   })
 });
 // Redirect 登入成功後由上方 auth 狀態監聽器更新畫面並載入商品與管理員資料。
@@ -305,7 +383,7 @@ async function renderAdmin(){
   if(!currentUser||!isAdminEmail(currentUser.email))throw new Error('只有管理員可以載入後台資料。');isAdminUser=true;
   const showPanelError=(selector,label,error)=>{const panel=document.querySelector(selector);if(panel)panel.innerHTML=`<h2>${label}載入失敗</h2><p class="status">${esc(error?.message||'請檢查網路與 Firestore Rules。')}</p>`;console.error(`${label}載入失敗`,error)};
   let productLoadError=null;
-  try{await Store.loadProducts()}catch(error){productLoadError=error;products=[];showPanelError('#admin-products','商品管理',error)}
+  try{await Store.loadProducts(true)}catch(error){productLoadError=error;products=[];showPanelError('#admin-products','商品管理',error)}
   let settingsLoadError=null;
   try{await Store.loadSettings()}catch(error){settingsLoadError=error;showPanelError('#admin-settings','商店設定',error)}
   if(!productLoadError){
@@ -334,8 +412,13 @@ function editProduct(id){
 }
 async function renderOrders(){
   const orders=await Store.orders(),statuses=['待匯款','待確認收款','已付款','備貨中','已出貨','已到貨','已完成','已取消'];
-  document.querySelector('#admin-orders').innerHTML=`<h2>訂單列表（${orders.length}）</h2>${orders.length?orders.map(o=>{const reportedAt=o.paymentReportedAt;return `<div class="admin-row"><div><strong>${esc(o.id)}</strong><small>${esc(o.customer.name)}　${esc(o.customer.phone)}　｜　狀態：${esc(o.status)}　｜　應付 ${money(o.total)}${o.discount?`　｜　VIP 折扣 −${money(o.discount)}`:''}${o.couponCode?`　｜　優惠碼 ${esc(o.couponCode)} 折抵 −${money(o.couponDiscount||0)}`:''}</small><small>${o.items.map(i=>`${esc(i.name)} ${esc(i.size)}/${esc(i.color)} ×${i.qty}`).join('、')}<br>${pickupAdminDetails(o.customer)}　｜　${dateInTaipei(o.createdAt)}</small>${o.status==='待確認收款'||o.paymentReportedAt?`<small class="payment-report">帳號末六碼：${esc(o.payerAccountLast6||'—')}　｜　買家填寫匯款時間：${o.reportedTransferAt?dateTimeInTaipei(o.reportedTransferAt):'未提供'}　｜　回報送出時間：${reportedAt?dateTimeInTaipei(reportedAt):'—'}　｜　匯款金額 ${money(o.paymentAmount||0)}${o.paymentNote?`　｜　備註：${esc(o.paymentNote)}`:''}</small>`:''}</div><div class="admin-actions"><select data-status="${esc(o.id)}">${statuses.map(s=>`<option ${s===o.status?'selected':''}>${s}</option>`).join('')}</select>${o.status==='待確認收款'?`<button data-confirm-payment="${esc(o.id)}">確認收款</button><button data-return-payment="${esc(o.id)}">退回待付款</button>`:''}</div></div>`}).join(''):'<p class="status">目前尚無訂單。</p>'}`;
-   document.querySelectorAll('[data-status]').forEach(el=>el.onchange=async()=>{try{const order=await Store.updateOrderStatus(el.dataset.status,el.value);notifyOrderStatusEmail(order,el.value);await renderOrders()}catch(error){alert('訂單更新失敗：'+error.message)}});
+  document.querySelector('#admin-orders').innerHTML=`<h2>訂單列表（${orders.length}）</h2>${orders.length?orders.map(o=>{const reportedAt=o.paymentReportedAt;return `<div class="admin-row"><div><strong>${esc(o.id)}</strong><small>${esc(o.customer.name)}　${esc(o.customer.phone)}　｜　狀態：${esc(o.status)}　｜　應付 ${money(o.total)}${o.discount?`　｜　VIP 折扣 −${money(o.discount)}`:''}${o.couponCode?`　｜　優惠碼 ${esc(o.couponCode)} 折抵 −${money(o.couponDiscount||0)}`:''}</small><small>${o.items.map(i=>`${esc(i.name)} ${esc(i.size)}/${esc(i.color)} ×${i.qty}`).join('、')}<br>${pickupAdminDetails(o.customer)}　｜　${dateInTaipei(o.createdAt)}</small>${o.status==='待確認收款'||o.paymentReportedAt?`<small class="payment-report">帳號末六碼：${esc(o.payerAccountLast6||'—')}　｜　買家填寫匯款時間：${o.reportedTransferAt?dateTimeInTaipei(o.reportedTransferAt):'未提供'}　｜　回報送出時間：${reportedAt?dateTimeInTaipei(reportedAt):'—'}　｜　匯款金額 ${money(o.paymentAmount||0)}${o.paymentNote?`　｜　備註：${esc(o.paymentNote)}`:''}</small>`:''}</div><div class="admin-actions"><select data-status="${esc(o.id)}">${statuses.map(s=>`<option ${s===o.status?'selected':''}>${s}</option>`).join('')}</select><button type="button" data-apply-status="${esc(o.id)}">更新狀態</button>${o.status==='待確認收款'?`<button data-confirm-payment="${esc(o.id)}">確認收款</button><button data-return-payment="${esc(o.id)}">退回待付款</button>`:''}</div></div>`}).join(''):'<p class="status">目前尚無訂單。</p>'}`;
+  document.querySelectorAll('[data-apply-status]').forEach(button=>button.onclick=async()=>{
+    const select=Array.from(document.querySelectorAll('[data-status]')).find(el=>el.dataset.status===button.dataset.applyStatus);
+    if(!select)return;
+    button.disabled=true;
+    try{await setOrderStatus(button.dataset.applyStatus,select.value)}finally{button.disabled=false}
+  });
   document.querySelectorAll('[data-confirm-payment]').forEach(el=>el.onclick=()=>setOrderStatus(el.dataset.confirmPayment,'已付款'));
   document.querySelectorAll('[data-return-payment]').forEach(el=>el.onclick=()=>setOrderStatus(el.dataset.returnPayment,'待匯款'));
 }
@@ -382,7 +465,15 @@ function isJacketProduct(product){return product.id==='jacket'||/太空棉連帽
 function colorSwatchClassLegacy2(color){return /黑|black|炭/i.test(String(color||''))?'chip-black':'chip-gray'}
 function productImageUrlLegacy(product,color){if(isJacketProduct(product))return /黑|black|炭/i.test(String(color||product.colors?.[0]||''))?'assets/product-jacket-m.webp':'assets/product-jacket-f.webp';return product.imageUrl||'assets/product-tee.webp'}
 function productImageLegacy2(product,className='product-photo',color=product.colors?.[0]){return '<img class="'+className+'" src="'+esc(productImageUrl(product,color))+'" alt="'+esc(product.name)+'" loading="lazy">'}
-function renderProductsLegacy2(){renderProductsLegacy();if(catalogMode==='new'&&!creationTimes){document.querySelector('#products').innerHTML=creationError?'<p>新品排序載入失敗，請稍後重新開啟新品頁。</p>':'<p>新品載入中…</p>';return}const grid=document.querySelector('#products'),draftNote=document.querySelector('#draft-note');if(!productsLoaded){grid.innerHTML='<p class="loading-state">載入中…</p>';draftNote.textContent='商品載入中…';return}for(const card of grid.querySelectorAll('.product-card')){const product=products.find(item=>item.id===card.querySelector('[data-product]')?.dataset.product),dots=card.querySelector('.color-dots');if(!product||!dots)continue;dots.replaceChildren();for(const color of product.colors||[]){const swatch=document.createElement('button');swatch.type='button';swatch.className='card-color '+colorSwatchClass(color)+(color===(product.colors||[])[0]?' selected':'');swatch.title=color;swatch.setAttribute('aria-label',color);swatch.dataset.cardColor=product.id;swatch.dataset.color=color;swatch.onclick=event=>{event.stopPropagation();const image=card.querySelector('.product-photo');if(image)image.src=productImageUrl(product,color);dots.querySelectorAll('button').forEach(item=>item.classList.remove('selected'));swatch.classList.add('selected')};dots.append(swatch)}}}
+function renderProductsLegacy2(){
+  if(!productsLoaded){
+    const grid=document.querySelector('#products'),note=document.querySelector('#draft-note');
+    note.textContent='';
+    grid.innerHTML=productLoadError?'<div class="product-load-state" role="alert"><p>商品暫時無法載入，請稍後重試。</p><button type="button" class="button" id="retry-products">重試</button></div>':'<p class="loading-state" role="status">商品載入中…</p>';
+    grid.querySelector('#retry-products')?.addEventListener('click',()=>{void refreshStoreData().catch(error=>console.error('商品載入失敗',error))});
+    return;
+  }
+  renderProductsLegacy();if(catalogMode==='new'&&!creationTimes){document.querySelector('#products').innerHTML=creationError?'<p>新品排序載入失敗，請稍後重新開啟新品頁。</p>':'<p>新品載入中…</p>';return}const grid=document.querySelector('#products');for(const card of grid.querySelectorAll('.product-card')){const product=products.find(item=>item.id===card.querySelector('[data-product]')?.dataset.product),dots=card.querySelector('.color-dots');if(!product||!dots)continue;dots.replaceChildren();for(const color of product.colors||[]){const swatch=document.createElement('button');swatch.type='button';swatch.className='card-color '+colorSwatchClass(color)+(color===(product.colors||[])[0]?' selected':'');swatch.title=color;swatch.setAttribute('aria-label',color);swatch.dataset.cardColor=product.id;swatch.dataset.color=color;swatch.onclick=event=>{event.stopPropagation();const image=card.querySelector('.product-photo');if(image)image.src=productImageUrl(product,color);dots.querySelectorAll('button').forEach(item=>item.classList.remove('selected'));swatch.classList.add('selected')};dots.append(swatch)}}}
 function showProductOld(id){showProductLegacy(id);const product=products.find(item=>item.id===id),modal=document.querySelector('#result-modal');if(!product||!modal)return;const setImage=color=>{const image=productImageUrl(product,color);modal.querySelectorAll('.detail-photo img,.detail-thumbs img').forEach(item=>item.src=image)};setImage(product.colors?.[0]);modal.querySelectorAll('.color-chip').forEach((button,index)=>{const swatch=button.querySelector('i');if(swatch)swatch.className=colorSwatchClass(product.colors?.[index]);const original=button.onclick;button.onclick=event=>{original?.call(button,event);setImage(product.colors?.[index])}})}
 async function openMemberAreaLoggedIn(){await openMemberAreaLegacy();const modal=document.querySelector('#result-modal'),page=document.querySelector('#member-page');if(!modal||!page)return;modal.querySelector('.modal-close')?.remove();page.replaceChildren(...Array.from(modal.childNodes));modal.classList.remove('open','product-page-modal');overlay.classList.remove('show');document.body.classList.remove('cart-open');document.querySelector('#home').hidden=true;document.querySelector('footer').hidden=true;page.classList.remove('hidden');document.querySelectorAll('.mobile-nav .active').forEach(item=>item.classList.remove('active'));document.querySelector('#mobile-member-open').classList.add('active');window.scrollTo(0,0)}
 function returnToStoreOld(){const page=document.querySelector('#member-page');if(!page)return;page.classList.add('hidden');page.replaceChildren();document.querySelector('#home').hidden=false;document.querySelector('footer').hidden=false;document.querySelectorAll('.mobile-nav .active').forEach(item=>item.classList.remove('active'));document.querySelector('.mobile-nav a[href="#home"]').classList.add('active');window.scrollTo(0,0)}

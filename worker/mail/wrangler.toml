@@ -1,0 +1,16 @@
+name = "stardust-mail"
+main = "index.js"
+compatibility_date = "2026-12-01"
+
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
+
+[vars]
+APP_ORIGIN = "https://stardustbyh2.com"
+FIREBASE_PROJECT_ID = "stardust-store-b343e"
+MAIL_FROM = "Stardust Store <orders@stardustbyh2.com>"
+BRAND_EMAIL = "stardustbyh2@gmail.com"
+ADMIN_EMAILS = "bearhsu1120@gmail.com,stardustbyh2@gmail.com,cynthia296844@gmail.com"

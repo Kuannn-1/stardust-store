@@ -481,3 +481,9 @@ body.checkout-open>.topbar{visibility:hidden!important;pointer-events:none!impor
     grid-template-columns:repeat(2,minmax(0,1fr));max-width:740px;margin-inline:auto
   }
 }
+
+/* 商品區連結與載入狀態 */
+#shop .view-all { color: #555b65; text-decoration: none; }
+#shop .view-all:hover, #shop .view-all:focus-visible { color: #17181a; text-decoration: underline; }
+.product-load-state { grid-column: 1 / -1; padding: 20px; color: #333; }
+.product-load-state button { margin-top: 8px; }
