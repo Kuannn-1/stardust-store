@@ -1,11 +1,11 @@
-const CACHE_NAME = 'stardust-store-static-v39-providers-v36';
+const CACHE_NAME = 'stardust-store-static-v40-no-facebook-v37';
 const CORE_FILES = [
   './',
   './index.html',
   './admin.html',
-  './admin.css?v=providers-v36',
-  './styles.css?v=providers-v36',
-  './app.js?v=providers-v36',
+  './admin.css?v=no-facebook-v37',
+  './styles.css?v=no-facebook-v37',
+  './app.js?v=no-facebook-v37',
   './assets/favicon.ico',
   './assets/favicon-32.png',
   './assets/icon-180.png',

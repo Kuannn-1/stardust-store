@@ -489,3 +489,5 @@ body.checkout-open>.topbar{visibility:hidden!important;pointer-events:none!impor
 .product-load-state button { margin-top: 8px; }
 
 #menu-facebook-login[hidden] { display: none !important; }
+
+html:not([data-facebook-enabled="true"]) [data-auth-provider="facebook.com"] { display: none !important; }

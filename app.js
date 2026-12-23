@@ -571,6 +571,7 @@ if(!IS_ADMIN_PAGE){
 // LINE 與 Firebase 供應商登入及綁定。
 const LINE_WORKER_URL='https://stardust-line.stardustbyh2.workers.dev';
 const FACEBOOK_LOGIN_ENABLED=false; // Meta 審核完成後改為 true。
+document.documentElement.dataset.facebookEnabled=String(FACEBOOK_LOGIN_ENABLED);
 const FACEBOOK_APP_ID='1725718785831015'; // Facebook 登入需在 Firebase Authentication 啟用。
 const facebookProvider=new FacebookAuthProvider();
 async function lineApi(path,options={}){
@@ -613,12 +614,16 @@ async function firebaseProviderAction(provider,link=false){
   }
 }
 function addProviderButtons(container,link=false,linked=[]){
-  const add=(text,action,disabled=false)=>{
-    const button=document.createElement('button');button.type='button';button.className='button full auth-provider-button';button.textContent=text;button.disabled=disabled;if(action)button.onclick=action;container.append(button);
+  // 每次重建登入與綁定區，避免保留舊的已綁定按鈕。
+  container.replaceChildren();
+  const visibleLinked=FACEBOOK_LOGIN_ENABLED?linked:linked.filter(id=>id!=='facebook.com');
+  const add=(provider,text,action,disabled=false)=>{
+    const button=document.createElement('button');button.type='button';button.className='button full auth-provider-button';
+    button.dataset.authProvider=provider;button.textContent=text;button.disabled=disabled;if(action)button.onclick=action;container.append(button);
   };
-  if(link)add(linked.includes('google.com')?'Google 已綁定':'綁定 Google',()=>firebaseProviderAction(new GoogleAuthProvider(),true),linked.includes('google.com'));
-  if(FACEBOOK_LOGIN_ENABLED)add(link&&linked.includes('facebook.com')?'Facebook 已綁定':link?'綁定 Facebook':'使用 Facebook 登入',()=>firebaseProviderAction(facebookProvider,link),link&&linked.includes('facebook.com'));
-  add(link&&linked.includes('line')?'LINE 已綁定':link?'綁定 LINE':'使用 LINE 登入',()=>startLineLogin(link),link&&linked.includes('line'));
+  if(link)add('google.com',visibleLinked.includes('google.com')?'Google 已綁定':'綁定 Google',()=>firebaseProviderAction(new GoogleAuthProvider(),true),visibleLinked.includes('google.com'));
+  if(FACEBOOK_LOGIN_ENABLED)add('facebook.com',link&&visibleLinked.includes('facebook.com')?'Facebook 已綁定':link?'綁定 Facebook':'使用 Facebook 登入',()=>firebaseProviderAction(facebookProvider,link),link&&visibleLinked.includes('facebook.com'));
+  add('line',link&&visibleLinked.includes('line')?'LINE 已綁定':link?'綁定 LINE':'使用 LINE 登入',()=>startLineLogin(link),link&&visibleLinked.includes('line'));
 }
 async function renderAccountBindings(page){
   const user=auth.currentUser;if(!user||page.hidden)return;
