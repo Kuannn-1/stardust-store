@@ -1,11 +1,11 @@
-const CACHE_NAME = 'stardust-store-static-v35-line-ticket-v32';
+const CACHE_NAME = 'stardust-store-static-v36-order-events-v33';
 const CORE_FILES = [
   './',
   './index.html',
   './admin.html',
-  './admin.css?v=line-ticket-v32',
-  './styles.css?v=line-ticket-v32',
-  './app.js?v=line-ticket-v32',
+  './admin.css?v=order-events-v33',
+  './styles.css?v=order-events-v33',
+  './app.js?v=order-events-v33',
   './assets/favicon.ico',
   './assets/favicon-32.png',
   './assets/icon-180.png',

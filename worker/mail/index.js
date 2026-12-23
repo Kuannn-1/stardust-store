@@ -36,7 +36,7 @@ export default {
       if (!token) return reject(400, 'missing_bearer', '缺少登入憑證');
       if (typeof orderId !== 'string' || !/^SD[0-9]{6}-[A-Z0-9]{6}$/.test(orderId))
         return reject(400, 'invalid_order_id', '訂單編號格式無效');
-      if (!['created', 'paid', 'shipped'].includes(event)) return reject(400, 'invalid_event', '通知類型無效');
+      if (!['created', 'paid', 'shipped', 'arrived'].includes(event)) return reject(400, 'invalid_event', '通知類型無效');
       const base = 'https://firestore.googleapis.com/v1/projects/' + env.FIREBASE_PROJECT_ID + '/databases/(default)/documents/';
       // Firestore 驗證 ID token 並依規則檢查訂單讀取權限。
       const response = await fetch(base + 'orders/' + orderId, { headers: { Authorization: 'Bearer ' + token } });
@@ -45,16 +45,16 @@ export default {
       const claims = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
       const admin = claims.email_verified === true && (env.ADMIN_EMAILS || '').split(',').includes(claims.email);
       if ((event === 'created' && (order.uid !== claims.sub || order.status !== '待匯款')) ||
-        (event !== 'created' && (!admin || order.status !== (event === 'paid' ? '已付款' : '已出貨'))))
+        (event !== 'created' && (!admin || order.status !== ({ paid: '已付款', shipped: '已出貨', arrived: '已到貨' })[event])))
         return reject(403, 'order_status_or_access_denied', '訂單狀態或權限不符');
       const settingsResponse = await fetch(base + 'settings/store', { headers: { Authorization: 'Bearer ' + token } });
       if (!settingsResponse.ok) throw Error('讀取商店設定失敗');
       const settings = fields((await settingsResponse.json()).fields || {});
       const customer = order.customer || {};
       const items = (order.items || []).map(i => i.name + ' ' + i.size + '/' + i.color + ' ×' + i.qty).join('\n');
-      const subject = ({ created: 'Stardust 訂單已收到', paid: 'Stardust 付款確認', shipped: 'Stardust 已出貨' })[event] + '｜訂單編號 ' + orderId;
+      const subject = ({ created: 'Stardust 訂單已收到', paid: 'Stardust 付款確認', shipped: 'Stardust 已出貨', arrived: 'Stardust 已到貨' })[event] + '｜訂單編號 ' + orderId;
       const text = [
-        subject, event === 'paid' ? '已確認收款，正在準備出貨。' : event === 'shipped' ? '訂單已出貨。' : '請依下列資料完成匯款。',
+        subject, event === 'paid' ? '已確認收款，正在準備出貨。' : event === 'shipped' ? '訂單已出貨。' : event === 'arrived' ? '訂單已到貨，請留意超商取貨通知。' : '請依下列資料完成匯款。',
         items, '應付金額：' + money(order.total), '取貨門市：' + customer.storeBrand + '・' + customer.store,
         ...(event === 'created' ? ['匯款銀行：' + (settings.bank || settings.bankName || ''), '帳號：' + (settings.account || settings.bankAccount || ''),
           '戶名：' + (settings.holder || ''), '匯款備註請填訂單編號，匯款後請回報末六碼。'] : [])

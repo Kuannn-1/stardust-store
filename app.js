@@ -166,8 +166,8 @@ function orderReceiptEmailText(order){return [`Stardust 已收到你的訂單。
 function adminOrderEmailText(order){return [`收到新訂單：${order.id}`,`買家：${order.customer.name||''}`,`Email：${order.customer.email||''}`,`電話：${order.customer.phone||''}`,'','商品明細：',orderMailItems(order),'',`商品小計：${money(order.subtotal)}`,`折扣：${money(Number(order.discount||0)+Number(order.couponDiscount||0))}`,`運費：${Number(order.shipping)?money(order.shipping):'免運'}`,`應付金額：${money(order.total)}`,`取貨門市：${order.customer.storeBrand||''}・${order.customer.store||''}`].join('\n')}
 function notifyOrderStatusEmail(order,status){
   if(order?.previousStatus===status)return;
-  if(status==='已出貨'||status==='已到貨')void notifyLineOrder(order.id,status==='已出貨'?'shipped':'arrived');
-  if(status==='已付款'||status==='已出貨')void sendOrderEmail(order.id,status==='已付款'?'paid':'shipped');
+  const event=({'已付款':'paid','已出貨':'shipped','已到貨':'arrived'})[status];
+  if(event){void notifyLineOrder(order.id,event);void sendOrderEmail(order.id,event)}
 }
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function productImageLegacy(p,className='product-photo'){return `<img class="${className}" src="${esc(p.imageUrl||'assets/product-tee.webp')}" alt="${esc(p.name)}" loading="lazy">`}

@@ -249,14 +249,14 @@ async function callback(request, env, url) {
 async function pushOrder(request, env) {
   const user = await firebaseUser(request, env);
   const { orderId, event } = await request.json();
-  if (typeof orderId !== 'string' || !/^[A-Za-z0-9_-]{1,120}$/.test(orderId) || !['created', 'shipped', 'arrived'].includes(event)) {
+  if (typeof orderId !== 'string' || !/^[A-Za-z0-9_-]{1,120}$/.test(orderId) || !['created', 'paid', 'shipped', 'arrived'].includes(event)) {
     throw new HttpError(400, '訂單通知格式錯誤');
   }
   const order = await getDocument(env, 'orders', orderId);
   if (!order) throw new HttpError(404, '找不到訂單');
   const uid = order.fields?.uid?.stringValue, status = order.fields?.status?.stringValue;
   const admin = user.email_verified === true && (env.ADMIN_EMAILS || '').split(',').map(x => x.trim().toLowerCase()).includes(String(user.email || '').toLowerCase());
-  if (event === 'created' ? user.sub !== uid || status !== '待匯款' : !admin || status !== (event === 'shipped' ? '已出貨' : '已到貨')) {
+  if (event === 'created' ? user.sub !== uid || status !== '待匯款' : !admin || status !== ({ paid: '已付款', shipped: '已出貨', arrived: '已到貨' })[event]) {
     throw new HttpError(403, '無權限或訂單狀態不符');
   }
   const account = await getDocument(env, 'lineAccounts', uid);
@@ -265,7 +265,7 @@ async function pushOrder(request, env) {
   const key = 'push:' + orderId + ':' + event;
   const claim = await stateCall(env, key, 'claim');
   if (!claim.claimed) return json({ skipped: true });
-  const text = { created: '訂單已收到，請依訂單頁資訊完成匯款。', shipped: '訂單已出貨。', arrived: '訂單已到貨，請留意取貨通知。' }[event];
+  const text = { created: '訂單已收到，請依訂單頁資訊完成匯款。', paid: '已確認收款，正在準備出貨。', shipped: '訂單已出貨。', arrived: '訂單已到貨，請留意取貨通知。' }[event];
   try {
     const response = await fetch('https://api.line.me/v2/bot/message/push', {
       method: 'POST', headers: {
@@ -273,7 +273,19 @@ async function pushOrder(request, env) {
       },
       body: JSON.stringify({ to: lineId, messages: [{ type: 'text', text: 'Stardust 訂單 ' + orderId + '\n' + text }] })
     });
-    if (!response.ok && !(response.status === 409 && response.headers.get('x-line-accepted-request-id'))) throw new Error('LINE push HTTP ' + response.status);
+    const accepted = response.ok || (response.status === 409 && response.headers.get('x-line-accepted-request-id'));
+    let errorCode = null;
+    if (!accepted) {
+      try {
+        const data = await response.json();
+        const code = data.code ?? data.error;
+        errorCode = typeof code === 'number' ? code :
+          ['invalid_request', 'invalid_token', 'unauthorized', 'forbidden', 'rate_limit_exceeded'].includes(code) ? code : 'unspecified';
+      } catch { errorCode = 'unreadable_response'; }
+    }
+    // 僅記錄狀態與固定錯誤代碼，不記錄收件者、token 或回應全文。
+    console.log('LINE push response', { event, status: response.status, errorCode, accepted: Boolean(accepted) });
+    if (!accepted) throw new HttpError(502, 'LINE push HTTP ' + response.status);
     await stateCall(env, key, 'finish', { retryKey: claim.retryKey });
     return json({ ok: true });
   } catch (error) {
