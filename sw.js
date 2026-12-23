@@ -1,11 +1,11 @@
-const CACHE_NAME = 'stardust-store-static-v18-checkout-mobile-width-v15';
+const CACHE_NAME = 'stardust-store-static-v19-checkout-mobile-overflow-v16';
 const CORE_FILES = [
   './',
   './index.html',
   './admin.html',
   './admin.css',
-  './styles.css?v=checkout-mobile-width-v15',
-  './app.js?v=checkout-mobile-width-v15',
+  './styles.css?v=checkout-mobile-overflow-v16',
+  './app.js?v=checkout-mobile-overflow-v16',
   './assets/favicon.ico',
   './assets/favicon-32.png',
   './assets/icon-180.png',
