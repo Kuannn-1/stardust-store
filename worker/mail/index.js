@@ -20,24 +20,33 @@ export default {
       'Access-Control-Allow-Methods': 'POST, OPTIONS'
     });
     const reply = (status, body) => Response.json(body, { status, headers });
-    if (origin !== env.APP_ORIGIN) return reply(403, { error: '來源不允許' });
+    const reject = (status, reason, message, details = {}) => {
+      console.warn('郵件請求遭拒', { status, reason, ...details });
+      return reply(status, { error: message });
+    };
+    if (origin !== env.APP_ORIGIN) return reject(403, 'origin_not_allowed', '來源不允許');
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
     if (request.method !== 'POST') return reply(405, { error: '不支援的方法' });
     try {
       const token = request.headers.get('Authorization')?.match(/^Bearer (.+)$/)?.[1];
-      const { orderId, event } = await request.json();
-      if (!token || typeof orderId !== 'string' || !/^SD[0-9]{8}-[A-Z0-9]{6}$/.test(orderId) ||
-        !['created', 'paid', 'shipped'].includes(event)) return reply(400, { error: '請求無效' });
+      let body;
+      try { body = await request.json(); } catch { return reject(400, 'invalid_json', 'JSON 格式無效'); }
+      const { orderId, event } = body || {};
+      // 日誌只記錄固定原因，不記錄 token、secret 或請求內容。
+      if (!token) return reject(400, 'missing_bearer', '缺少登入憑證');
+      if (typeof orderId !== 'string' || !/^SD[0-9]{6}-[A-Z0-9]{6}$/.test(orderId))
+        return reject(400, 'invalid_order_id', '訂單編號格式無效');
+      if (!['created', 'paid', 'shipped'].includes(event)) return reject(400, 'invalid_event', '通知類型無效');
       const base = 'https://firestore.googleapis.com/v1/projects/' + env.FIREBASE_PROJECT_ID + '/databases/(default)/documents/';
       // Firestore 驗證 ID token 並依規則檢查訂單讀取權限。
       const response = await fetch(base + 'orders/' + orderId, { headers: { Authorization: 'Bearer ' + token } });
-      if (!response.ok) return reply(403, { error: '無法讀取訂單' });
+      if (!response.ok) return reject(403, 'firestore_order_read_failed', '無法讀取訂單', { upstreamStatus: response.status });
       const order = fields((await response.json()).fields || {});
       const claims = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
       const admin = claims.email_verified === true && (env.ADMIN_EMAILS || '').split(',').includes(claims.email);
       if ((event === 'created' && (order.uid !== claims.sub || order.status !== '待匯款')) ||
         (event !== 'created' && (!admin || order.status !== (event === 'paid' ? '已付款' : '已出貨'))))
-        return reply(403, { error: '訂單狀態或權限不符' });
+        return reject(403, 'order_status_or_access_denied', '訂單狀態或權限不符');
       const settingsResponse = await fetch(base + 'settings/store', { headers: { Authorization: 'Bearer ' + token } });
       if (!settingsResponse.ok) throw Error('讀取商店設定失敗');
       const settings = fields((await settingsResponse.json()).fields || {});
