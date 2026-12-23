@@ -1,11 +1,11 @@
-const CACHE_NAME = 'stardust-store-static-v46-notification-panel-v43';
+const CACHE_NAME = 'stardust-store-static-v47-admin-layout-v44';
 const CORE_FILES = [
   './',
   './index.html',
   './admin.html',
-  './admin.css?v=notification-panel-v43',
-  './styles.css?v=notification-panel-v43',
-  './app.js?v=notification-panel-v43',
+  './admin.css?v=admin-layout-v44',
+  './styles.css?v=admin-layout-v44',
+  './app.js?v=admin-layout-v44',
   './assets/favicon.ico',
   './assets/favicon-32.png',
   './assets/icon-180.png',
