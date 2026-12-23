@@ -17,7 +17,7 @@ service cloud.firestore {
 
     // 特賣有效性以伺服器時間判斷，逾期一律驗證原價。
     function effectivePrice(product) {
-      return 'salePrice' in product && 'saleEndsAt' in product
+      return product.get("preorderEnabled", false) == true ? product.preorderPrice : 'salePrice' in product && 'saleEndsAt' in product
         && product.salePrice is int && product.salePrice > 0
         && product.salePrice < product.price
         && product.saleEndsAt is timestamp && request.time < product.saleEndsAt
@@ -38,10 +38,15 @@ service cloud.firestore {
         && orderItem.productId == stockItem.productId
         && orderItem.size + '-' + orderItem.color == stockItem.variantKey
         && orderItem.qty == stockItem.quantity
+        && orderItem.size in afterProduct.sizes && orderItem.color in afterProduct.colors
         && orderItem.price == effectivePrice(afterProduct)
         && afterProduct.status == 'published'
-        && afterProduct.checkoutOrderId == orderId
-        && afterProduct.checkoutStockChanges.hasAny([stockItem]);
+        && (afterProduct.get("preorderEnabled", false) == true
+          ? orderItem.get("preorder", false) == true && stockItem.quantity <= 99
+            && afterProduct.preorderPrice is int && afterProduct.preorderPrice > 0
+            && afterProduct.preorderShipDate is string && orderItem.preorderShipDate == afterProduct.preorderShipDate
+          : orderItem.get("preorder", false) == false && afterProduct.checkoutOrderId == orderId
+            && afterProduct.checkoutStockChanges.hasAny([stockItem]));
     }
 
     // 單筆最多四個規格，讓安全規則能逐項核對所有 transaction 寫入。
@@ -438,6 +443,24 @@ service cloud.firestore {
         && request.resource.data.createdAt is timestamp
         && get(/databases/$(database)/documents/products/$(request.resource.data.productId)).data.status == 'published';
       allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+    }
+
+    match /returnRequests/{requestId} {
+      allow get: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow list: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(["uid","orderId","type","reason","photo","status","createdAt"])
+        && request.resource.data.uid == request.auth.uid && request.resource.data.orderId is string
+        && requestId == request.auth.uid + "_" + request.resource.data.orderId
+        && get(/databases/$(database)/documents/orders/$(request.resource.data.orderId)).data.uid == request.auth.uid
+        && get(/databases/$(database)/documents/orders/$(request.resource.data.orderId)).data.status == "已完成"
+        && request.resource.data.type in ["退貨","換貨"]
+        && request.resource.data.reason is string && request.resource.data.reason.size() > 0 && request.resource.data.reason.size() <= 500
+        && (!("photo" in request.resource.data) || validPhoto(request.resource.data.photo))
+        && request.resource.data.status == "待審核" && request.resource.data.createdAt == request.time;
+      allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status","updatedAt"])
+        && request.resource.data.status in ["待審核","已核准","處理中","已拒絕","已完成"];
+      allow delete: if isAdmin();
     }
 
     match /buyerShows/{showId} {

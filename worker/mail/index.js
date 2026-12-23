@@ -36,7 +36,7 @@ export default {
       if (!token) return reject(400, 'missing_bearer', '缺少登入憑證');
       if (typeof orderId !== 'string' || !/^SD[0-9]{6}-[A-Z0-9]{6}$/.test(orderId))
         return reject(400, 'invalid_order_id', '訂單編號格式無效');
-      if (!['created', 'paid', 'shipped', 'arrived'].includes(event)) return reject(400, 'invalid_event', '通知類型無效');
+      if (!['created', 'paid', 'shipped', 'arrived', 'return'].includes(event)) return reject(400, 'invalid_event', '通知類型無效');
       const base = 'https://firestore.googleapis.com/v1/projects/' + env.FIREBASE_PROJECT_ID + '/databases/(default)/documents/';
       // Firestore 驗證 ID token 並依規則檢查訂單讀取權限。
       const response = await fetch(base + 'orders/' + orderId, { headers: { Authorization: 'Bearer ' + token } });
@@ -44,17 +44,27 @@ export default {
       const order = fields((await response.json()).fields || {});
       const claims = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
       const admin = claims.email_verified === true && (env.ADMIN_EMAILS || '').split(',').includes(claims.email);
+      let returnStatus = null;
+      if (event === "return") {
+        const requestId = body.requestId;
+        if (!admin || typeof requestId !== "string" || !/^[A-Za-z0-9_-]{1,250}$/.test(requestId)) return reject(403, "return_access_denied", "申請權限不符");
+        const result = await fetch(base + "returnRequests/" + requestId, { headers: { Authorization: "Bearer " + token } });
+        if (!result.ok) return reject(403, "return_read_failed", "無法讀取申請");
+        const row = fields((await result.json()).fields || {});
+        if (row.orderId !== orderId || row.uid !== order.uid || !["待審核","已核准","處理中","已拒絕","已完成"].includes(row.status)) return reject(403, "return_status_invalid", "申請狀態不符");
+        returnStatus = row.status;
+      }
       if ((event === 'created' && (order.uid !== claims.sub || order.status !== '待匯款')) ||
-        (event !== 'created' && (!admin || order.status !== ({ paid: '已付款', shipped: '已出貨', arrived: '已到貨' })[event])))
+        (event !== 'created' && event !== 'return' && (!admin || order.status !== ({ paid: '已付款', shipped: '已出貨', arrived: '已到貨' })[event])))
         return reject(403, 'order_status_or_access_denied', '訂單狀態或權限不符');
       const settingsResponse = await fetch(base + 'settings/store', { headers: { Authorization: 'Bearer ' + token } });
       if (!settingsResponse.ok) throw Error('讀取商店設定失敗');
       const settings = fields((await settingsResponse.json()).fields || {});
       const customer = order.customer || {};
       const items = (order.items || []).map(i => i.name + ' ' + i.size + '/' + i.color + ' ×' + i.qty).join('\n');
-      const subject = ({ created: 'Stardust 訂單已收到', paid: 'Stardust 付款確認', shipped: 'Stardust 已出貨', arrived: 'Stardust 已到貨' })[event] + '｜訂單編號 ' + orderId;
+      const subject = ({ created: 'Stardust 訂單已收到', paid: 'Stardust 付款確認', shipped: 'Stardust 已出貨', arrived: 'Stardust 已到貨', return: 'Stardust 退換貨進度更新' })[event] + '｜訂單編號 ' + orderId;
       const text = [
-        subject, event === 'paid' ? '已確認收款，正在準備出貨。' : event === 'shipped' ? '訂單已出貨。' : event === 'arrived' ? '訂單已到貨，請留意超商取貨通知。' : '請依下列資料完成匯款。',
+        subject, event === 'return' ? '退換貨申請狀態：' + returnStatus : event === 'paid' ? '已確認收款，正在準備出貨。' : event === 'shipped' ? '訂單已出貨。' : event === 'arrived' ? '訂單已到貨，請留意超商取貨通知。' : '請依下列資料完成匯款。',
         items, '應付金額：' + money(order.total), '取貨門市：' + customer.storeBrand + '・' + customer.store,
         ...(event === 'created' ? ['匯款銀行：' + (settings.bank || settings.bankName || ''), '帳號：' + (settings.account || settings.bankAccount || ''),
           '戶名：' + (settings.holder || ''), '匯款備註請填訂單編號，匯款後請回報末六碼。'] : [])
@@ -62,7 +72,7 @@ export default {
       const recipients = event === 'created' ? [...new Set([customer.email, env.BRAND_EMAIL])] : [customer.email];
       if (!env.RESEND_API_KEY || !recipients.every(email => typeof email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) throw Error('寄信設定或收件人無效');
       for (const to of recipients) {
-        const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(orderId + ':' + event + ':' + to));
+        const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(orderId + ':' + event + ':' + (returnStatus || '') + ':' + to));
         const key = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
         const result = await fetch('https://api.resend.com/emails', {
           method: 'POST', headers: { Authorization: 'Bearer ' + env.RESEND_API_KEY, 'Content-Type': 'application/json', 'Idempotency-Key': key },

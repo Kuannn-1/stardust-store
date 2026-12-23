@@ -339,6 +339,29 @@ async function remindCart(request, env) {
     return json({ ok: true });
   } catch (error) { await stateCall(env, key, "release", { retryKey: claim.retryKey }); throw error; }
 }
+async function notifyReturn(request, env) {
+  const user = await firebaseUser(request, env);
+  const admin = user.email_verified === true && (env.ADMIN_EMAILS || "").split(",").map(x=>x.trim().toLowerCase()).includes(String(user.email || "").toLowerCase());
+  if (!admin) throw new HttpError(403, "無管理員權限");
+  const { requestId } = await request.json();
+  if (typeof requestId !== "string" || !/^[A-Za-z0-9_-]{1,250}$/.test(requestId)) throw new HttpError(400, "申請格式錯誤");
+  const row = await getDocument(env, "returnRequests", requestId);
+  const uid = row?.fields?.uid?.stringValue, status = row?.fields?.status?.stringValue;
+  if (!uid || !["待審核","已核准","處理中","已拒絕","已完成"].includes(status)) throw new HttpError(400, "申請狀態無效");
+  const account = await getDocument(env, "lineAccounts", uid), lineId = account?.fields?.lineId?.stringValue;
+  if (!lineId) return json({ skipped: true });
+  const key = "return:" + requestId + ":" + status, claim = await stateCall(env, key, "claim");
+  if (!claim.claimed) return json({ skipped: true });
+  try {
+    const response = await fetch("https://api.line.me/v2/bot/message/push", { method:"POST", headers:{
+      Authorization:"Bearer " + env.LINE_MESSAGING_ACCESS_TOKEN, "Content-Type":"application/json", "X-Line-Retry-Key":claim.retryKey
+    }, body:JSON.stringify({to:lineId,messages:[{type:"text",text:"Stardust 退換貨申請狀態更新：" + status}]}) });
+    const accepted = response.ok || (response.status === 409 && response.headers.get("x-line-accepted-request-id"));
+    console.log("LINE return response", {status:response.status,accepted:Boolean(accepted)});
+    if (!accepted) throw new HttpError(502,"LINE 通知失敗");
+    await stateCall(env,key,"finish",{retryKey:claim.retryKey});return json({ok:true});
+  } catch(error) { await stateCall(env,key,"release",{retryKey:claim.retryKey});throw error; }
+}
 export default {
   async fetch(request, env) {
     const url = new URL(request.url), origin = request.headers.get('Origin');
@@ -372,6 +395,7 @@ export default {
           const user = await firebaseUser(request, env);
           response = json({ lineLinked: Boolean(await getDocument(env, 'lineAccounts', user.sub)) });
         } else if (url.pathname === "/cart/remind" && request.method === "POST") response = await remindCart(request, env);
+        else if (url.pathname === "/returns/notify" && request.method === "POST") response = await notifyReturn(request, env);
         else if (url.pathname === '/orders/notify' && request.method === 'POST') response = await pushOrder(request, env);
         else throw new HttpError(404, '找不到端點');
       }

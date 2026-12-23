@@ -1,11 +1,11 @@
-const CACHE_NAME = 'stardust-store-static-v42-points-v39';
+const CACHE_NAME = 'stardust-store-static-v43-preorder-returns-v40';
 const CORE_FILES = [
   './',
   './index.html',
   './admin.html',
-  './admin.css?v=points-v39',
-  './styles.css?v=points-v39',
-  './app.js?v=points-v39',
+  './admin.css?v=preorder-returns-v40',
+  './styles.css?v=preorder-returns-v40',
+  './app.js?v=preorder-returns-v40',
   './assets/favicon.ico',
   './assets/favicon-32.png',
   './assets/icon-180.png',
