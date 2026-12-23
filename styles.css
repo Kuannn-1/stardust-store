@@ -136,7 +136,7 @@ body:has(#admin.open) #line-float,body:has(#admin.open) .subscribe-form,body:has
 .member-page .member-product-list button{background:#202125!important;border-color:#74767d!important}
 .line-float{z-index:26!important}
 @media(max-width:640px){.admin{overflow-x:hidden!important}.admin-top{box-sizing:border-box;width:100%;padding-left:14px;padding-right:14px}.admin-content{width:100%;max-width:100%;margin:20px auto;padding:0 14px 32px}.admin-form{box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr)!important;width:100%;max-width:100%;gap:12px}.admin-form>*{grid-column:1/-1!important;width:100%;min-width:0}.admin-form label{box-sizing:border-box;width:100%;min-width:0}.admin-form input,.admin-form select,.admin-form textarea{width:100%;min-width:0;max-width:100%}.admin-panel{width:100%;overflow-x:hidden}.admin-tabs{max-width:100%;overflow-x:auto}.admin-row{align-items:flex-start;flex-wrap:wrap}.admin-actions{max-width:100%;flex-wrap:wrap}.admin-actions button{max-width:100%}.line-float{right:12px!important;bottom:calc(62px + env(safe-area-inset-bottom) + 12px)!important;z-index:26!important}.member-page{overflow:visible;min-height:calc(100dvh - 96px)}}
-@media(min-width:641px){.admin-form{grid-template-columns:repeat(2,minmax(0,1fr)}}
+@media(min-width:641px){.admin-form{grid-template-columns:repeat(2,minmax(0,1fr))}}
 body:has(#admin.open) #line-float{display:none!important}
 
 .modal{z-index:31!important}
