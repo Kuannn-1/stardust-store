@@ -1,11 +1,11 @@
-const CACHE_NAME = 'stardust-store-static-v43-preorder-returns-v40';
+const CACHE_NAME = 'stardust-store-static-v44-checkout-fix-v41';
 const CORE_FILES = [
   './',
   './index.html',
   './admin.html',
-  './admin.css?v=preorder-returns-v40',
-  './styles.css?v=preorder-returns-v40',
-  './app.js?v=preorder-returns-v40',
+  './admin.css?v=checkout-fix-v41',
+  './styles.css?v=checkout-fix-v41',
+  './app.js?v=checkout-fix-v41',
   './assets/favicon.ico',
   './assets/favicon-32.png',
   './assets/icon-180.png',
