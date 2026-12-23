@@ -432,3 +432,9 @@ body.checkout-open>.topbar{visibility:hidden!important;pointer-events:none!impor
 @media (max-width:700px), (hover:none) and (pointer:coarse){
   input,select,textarea{font-size:16px!important}
 }
+
+/* 會員登入方式與帳號綁定 */
+.auth-provider-options,.binding-buttons{display:grid;gap:8px;margin-top:12px}
+.member-bindings{margin-top:24px;padding:16px;border:1px solid #bfc1c7;border-radius:16px}
+.binding-status{color:inherit;font-size:.9rem}
+.auth-provider-button:disabled{opacity:.65;cursor:default}

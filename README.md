@@ -46,3 +46,7 @@ Firebase Web config 中的 API key 是用於識別 Firebase 專案的前端設�
 執行 `node scripts/update-store-coordinates.cjs` 可接續暫存的批次資料。需要重新下載時加上 `--refresh`。程式限制請求頻率，完整更新可能需要數分鐘。更新後請檢查筆數與來源服務使用條款。
 
 同地址跨品牌座標相差超過 500 公尺時，稽核程式會標記 `coordinateStatus: review`，搜尋暫不使用這些座標。執行 `node scripts/test-store-search.cjs` 可測試品牌切換與新莊中平路的距離排序。
+
+## LINE 與 Facebook 登入
+
+Worker 部署、Firebase 與 LINE 設定方式請見 [worker/README.md](worker/README.md)。

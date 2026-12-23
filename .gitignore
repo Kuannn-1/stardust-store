@@ -13,3 +13,9 @@ desktop.ini
 .env
 .env.*
 *.log
+.dev.vars
+.dev.vars.*
+.wrangler/
+*service-account*.json
+*serviceAccount*.json
+*firebase-adminsdk*.json

@@ -1,11 +1,11 @@
-const CACHE_NAME = 'stardust-store-static-v28-store-anchors-v25';
+const CACHE_NAME = 'stardust-store-static-v29-social-login-v26';
 const CORE_FILES = [
   './',
   './index.html',
   './admin.html',
-  './admin.css?v=store-anchors-v25',
-  './styles.css?v=store-anchors-v25',
-  './app.js?v=store-anchors-v25',
+  './admin.css?v=social-login-v26',
+  './styles.css?v=social-login-v26',
+  './app.js?v=social-login-v26',
   './assets/favicon.ico',
   './assets/favicon-32.png',
   './assets/icon-180.png',

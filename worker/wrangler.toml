@@ -1,0 +1,19 @@
+name = "stardust-line"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+LINE_LOGIN_CHANNEL_ID = "2013392221"
+LINE_MESSAGING_CHANNEL_ID = "2013392224"
+FIREBASE_PROJECT_ID = "stardust-store-b343e"
+APP_URL = "https://stardustbyh2.com/"
+# 與前台及 Firestore 管理員名單一致
+ADMIN_EMAILS = "bearhsu1120@gmail.com,stardustbyh2@gmail.com,cynthia296844@gmail.com"
+
+[[durable_objects.bindings]]
+name = "STATE_STORE"
+class_name = "StateStore"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["StateStore"]
