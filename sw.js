@@ -1,11 +1,11 @@
-const CACHE_NAME = 'stardust-store-static-v38-google-line-v35';
+const CACHE_NAME = 'stardust-store-static-v39-providers-v36';
 const CORE_FILES = [
   './',
   './index.html',
   './admin.html',
-  './admin.css?v=google-line-v35',
-  './styles.css?v=google-line-v35',
-  './app.js?v=google-line-v35',
+  './admin.css?v=providers-v36',
+  './styles.css?v=providers-v36',
+  './app.js?v=providers-v36',
   './assets/favicon.ico',
   './assets/favicon-32.png',
   './assets/icon-180.png',

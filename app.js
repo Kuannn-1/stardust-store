@@ -665,7 +665,15 @@ async function finishLineCallback(){
 if(!IS_ADMIN_PAGE)void finishLineCallback();
 if(!IS_ADMIN_PAGE){
   document.querySelector('#menu-line-login')?.addEventListener('click',()=>startLineLogin());
-  document.querySelector('#menu-facebook-login')?.addEventListener('click',()=>firebaseProviderAction(facebookProvider));
+  // 關閉 Facebook 時不建立任何登入或綁定按鈕。
+  if(FACEBOOK_LOGIN_ENABLED){
+    const template=document.querySelector('#facebook-login-template');
+    if(template){
+      const button=template.content.firstElementChild.cloneNode(true);
+      template.after(button);
+      button.addEventListener('click',()=>firebaseProviderAction(facebookProvider));
+    }
+  }
 }
 
 // 尺寸與顏色切換後，只顯示該規格的庫存。
