@@ -116,7 +116,28 @@ async function signInGoogle(){try{const credential=await signInWithPopup(auth,go
 async function requireLogin(){if(currentUser)return true;alert('請先以 Google 登入，才能結帳或查詢訂單。');return signInGoogle()}
 async function requireAdmin(){if(!await requireLogin())return false;if(!isAdminUser){alert('目前登入帳號不是管理員，請改用 Firebase 專案支援電子郵件對應的 Google 帳號。');return false}return true}
 async function refreshStoreData(){await Store.loadProducts();await Store.loadSettings();await Store.loadMember();await Store.loadFavorites();memberProfile=await Store.profile();if(memberProfile&&Number(memberProfile.birthdayMonth)===taipeiYearMonth().month){try{await Store.ensureBirthdayCoupon(memberProfile.birthdayMonth)}catch(error){console.error('生日優惠碼建立失敗',error)}}renderFilters();renderProducts();renderCart();renderLineLink();renderHero();if(!settingsDocumentExists)document.querySelector('#draft-note').textContent='商店設定尚未建立，商品仍以 Firestore 已上架資料為準。';if(!deepLinkHandled&&location.hash.startsWith('#product-')){deepLinkHandled=true;showProduct(decodeURIComponent(location.hash.slice(9)))}}
-onAuthStateChanged(auth,user=>{if(orderNotificationsUnsubscribe){orderNotificationsUnsubscribe();orderNotificationsUnsubscribe=null}if(currentUser?.uid!==user?.uid)appliedCoupon=null;currentUser=user;isAdminUser=!!user&&user.email?.toLowerCase()===ADMIN_EMAIL.toLowerCase();updateAuthUI();const adminSection=document.querySelector('#admin');if(!isAdminUser){clearAdminPanels();if(adminSection?.classList.contains('open'))showAdminAccess(currentUser?'forbidden':'login')}refreshStoreData().then(async()=>{if(currentUser){await checkOrderStatusChanges();watchOrderStatusChanges()}if(isAdminUser&&adminSection?.classList.contains('open')&&(document.body.classList.contains('admin-standalone')||!document.querySelector('#admin-access')?.hidden))await openAdminDashboard()}).catch(error=>{console.error('Firestore 商店資料載入失敗',error);renderFilters();renderProducts();document.querySelector('#draft-note').textContent='⚠️ 無法載入 Firestore 商店資料，請檢查網路與資料庫權限後重試。'})});
+onAuthStateChanged(auth,user=>{
+  if(orderNotificationsUnsubscribe){orderNotificationsUnsubscribe();orderNotificationsUnsubscribe=null}
+  if(currentUser?.uid!==user?.uid)appliedCoupon=null;
+  currentUser=user;
+  isAdminUser=!!user&&user.email?.toLowerCase()===ADMIN_EMAIL.toLowerCase();
+  updateAuthUI();
+  const adminSection=document.querySelector('#admin');
+  if(document.body.classList.contains('admin-standalone')){
+    if(isAdminUser)openAdminDashboard();
+    else showAdminAccess(currentUser?'forbidden':'login');
+    return;
+  }
+  if(!isAdminUser){clearAdminPanels();if(adminSection?.classList.contains('open'))showAdminAccess(currentUser?'forbidden':'login')}
+  refreshStoreData().then(async()=>{
+    if(currentUser){await checkOrderStatusChanges();watchOrderStatusChanges()}
+    if(isAdminUser&&adminSection?.classList.contains('open')&&!document.querySelector('#admin-access')?.hidden)await openAdminDashboard()
+  }).catch(error=>{
+    console.error('Firestore 商店資料載入失敗',error);
+    renderFilters();renderProducts();
+    document.querySelector('#draft-note').textContent='⚠️ 無法載入 Firestore 商店資料，請檢查網路與資料庫權限後重試。'
+  })
+});
 // Redirect 登入成功後由上方 auth 狀態監聽器更新畫面並載入商品與管理員資料。
 getRedirectResult(auth).catch(error=>alert(googleLoginError(error)));
 document.querySelector('#auth-button').onclick=async()=>{if(currentUser){try{await signOut(auth)}catch(error){alert('登出失敗：'+error.message)}}else await signInGoogle()};

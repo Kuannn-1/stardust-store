@@ -1,4 +1,4 @@
-const CACHE_NAME = 'stardust-store-static-v8-admin-light-v5';
+const CACHE_NAME = 'stardust-store-static-v9-admin-light-v6';
 const CORE_FILES = [
   './',
   './index.html',
