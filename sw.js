@@ -1,11 +1,11 @@
-const CACHE_NAME = 'stardust-store-static-v15-checkout-contrast-v12';
+const CACHE_NAME = 'stardust-store-static-v16-checkout-diagnostic-v13';
 const CORE_FILES = [
   './',
   './index.html',
   './admin.html',
   './admin.css',
-  './styles.css',
-  './app.js',
+  './styles.css?v=checkout-diagnostic-v13',
+  './app.js?v=checkout-diagnostic-v13',
   './assets/favicon.ico',
   './assets/favicon-32.png',
   './assets/icon-180.png',
@@ -41,7 +41,8 @@ self.addEventListener('fetch', event => {
       if (response.ok) await cache.put(request, response.clone());
       return response;
     } catch (error) {
-      const cached = await cache.match(request) || await cache.match(request, { ignoreSearch: true });
+      const versionedCodeAsset = /\.(css|js)$/i.test(url.pathname) && url.searchParams.has('v');
+      const cached = await cache.match(request) || (versionedCodeAsset ? null : await cache.match(request, { ignoreSearch: true }));
       if (cached) return cached;
       if (request.mode === 'navigate') {
         const home = await cache.match(new URL('./index.html', self.registration.scope));
