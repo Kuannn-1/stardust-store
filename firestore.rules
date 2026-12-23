@@ -200,6 +200,28 @@ service cloud.firestore {
         && orderAfter.couponCode == couponCode;
     }
 
+    function validPointUse(orderId, data) {
+      let memberPath = /databases/$(database)/documents/members/$(request.auth.uid);
+      return data.pointsRedeemed is int && data.pointsDiscount is int
+        && data.pointsRedeemed >= 0 && data.pointsDiscount == data.pointsRedeemed
+        && (data.pointsRedeemed == 0 || (exists(memberPath)
+          && get(memberPath).data.get("pointsBalance", 0) >= data.pointsRedeemed
+          && getAfter(memberPath).data.pointsBalance == get(memberPath).data.get("pointsBalance", 0) - data.pointsRedeemed
+          && getAfter(memberPath).data.lastPointsOrderId == orderId));
+    }
+
+    function validPointSpend(uid) {
+      let orderId = request.resource.data.lastPointsOrderId;
+      let orderPath = /databases/$(database)/documents/orders/$(orderId);
+      return signedIn() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["pointsBalance", "lastPointsOrderId", "updatedAt"])
+        && orderId is string && !exists(orderPath) && existsAfter(orderPath)
+        && getAfter(orderPath).data.uid == uid && getAfter(orderPath).data.pointsRedeemed is int
+        && getAfter(orderPath).data.pointsRedeemed > 0
+        && request.resource.data.pointsBalance == resource.data.get("pointsBalance", 0) - getAfter(orderPath).data.pointsRedeemed
+        && request.resource.data.pointsBalance >= 0 && request.resource.data.updatedAt == request.time;
+    }
+
     function validTotals(orderId, data) {
       let items = data.items;
       let subtotal = (items.size() > 0 ? items[0].price * items[0].qty : 0)
@@ -227,7 +249,9 @@ service cloud.firestore {
         && data.couponDiscount >= 0
         && validCouponUse(orderId, data, discountedSubtotal)
         && data.shipping == shipping
-        && data.total == afterCouponSubtotal + shipping;
+        && validPointUse(orderId, data)
+        && data.pointsDiscount <= afterCouponSubtotal
+        && data.total == afterCouponSubtotal - data.pointsDiscount + shipping;
     }
 
     function validOrderCreate(orderId) {
@@ -235,7 +259,7 @@ service cloud.firestore {
       return signedIn()
         && data.keys().hasOnly([
           'uid', 'customer', 'items', 'stockItems', 'subtotal', 'shipping', 'total',
-          'discount', 'isVip', 'countedInVip', 'couponCode', 'couponDiscount',
+          'discount', 'isVip', 'countedInVip', 'couponCode', 'couponDiscount', 'pointsRedeemed', 'pointsDiscount',
           'status', 'createdAt', 'payerAccountLast6', 'reportedTransferAt',
           'paymentReportedAt', 'paymentAmount', 'paymentNote', 'virtualAccount'
         ])
@@ -326,7 +350,24 @@ service cloud.firestore {
       // 會員只能讀取自己的累積消費；所有異動由管理員付款對帳流程寫入。
       allow get: if isAdmin() || (signedIn() && request.auth.uid == uid);
       allow list: if isAdmin();
-      allow create, update, delete: if isAdmin();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || validPointSpend(uid);
+    }
+
+    match /members/{uid}/pointEvents/{eventId} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow write: if isAdmin();
+    }
+
+    match /abandonedCarts/{uid} {
+      allow get: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow list: if isAdmin();
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && exists(/databases/$(database)/documents/lineAccounts/$(uid))
+        && request.resource.data.keys().hasOnly(["uid", "items", "updatedAt"])
+        && request.resource.data.uid == uid && request.resource.data.items is list
+        && request.resource.data.items.size() <= 4 && request.resource.data.updatedAt == request.time;
+      allow delete: if isAdmin() || (signedIn() && request.auth.uid == uid);
     }
 
     match /memberProfiles/{uid} {

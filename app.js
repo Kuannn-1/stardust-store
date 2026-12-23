@@ -27,7 +27,7 @@ const Store={
   }
 },
  async loadSettings(){const snap=await getDoc(doc(db,'settings','store'));settings=snap.exists()?snap.data():{};settingsDocumentExists=snap.exists();return settings},
- async loadMember(){if(!currentUser){memberTotalSpent=0;return 0}const snap=await getDoc(doc(db,'members',currentUser.uid));memberTotalSpent=snap.exists()?Number(snap.data().totalSpent)||0:0;return memberTotalSpent},
+ async loadMember(){if(!currentUser){memberTotalSpent=0;memberPoints=0;selectedPoints=0;return 0}const snap=await getDoc(doc(db,'members',currentUser.uid));memberTotalSpent=snap.exists()?Number(snap.data().totalSpent)||0:0;memberPoints=snap.exists()?Math.max(0,Number(snap.data().pointsBalance)||0):0;return memberTotalSpent},
  async getCoupon(code){const snap=await getDoc(doc(db,'coupons',code));return snap.exists()?{...snap.data(),code:snap.id}:null},
  async coupons(){if(!isAdminUser)throw new Error('只有管理員可以列出優惠碼。');const snap=await getDocs(collection(db,'coupons'));return snap.docs.map(d=>({...d.data(),code:d.id}))},
  async saveCoupon(code,value){if(!isAdminUser)throw new Error('只有管理員可以修改優惠碼。');await setDoc(doc(db,'coupons',code),value)},
@@ -65,7 +65,10 @@ const Store={
       const restore=status==='已取消'&&!wasRestored;
       const reserve=status!=='已取消'&&wasRestored;
       const memberRef=doc(db,'members',order.uid);
-      const memberSnapshot=wasCounted!==shouldCount?await transaction.get(memberRef):null;
+      const redeemed=Number(order.pointsRedeemed||0);
+      const pointChange=(shouldCount?1:0)!==(wasCounted?1:0)||restore||reserve;
+      const memberSnapshot=pointChange?await transaction.get(memberRef):null;
+      const pointSettings=shouldCount&&!wasCounted?await transaction.get(doc(db,"settings","store")):null;
       // 所有讀取先完成，再寫入庫存、會員與訂單。
       const groups=new Map();
       if(restore||reserve){
@@ -92,18 +95,26 @@ const Store={
       for(const {ref,stock} of stocks)transaction.update(ref,{stock});
       if(memberSnapshot){
         const total=memberSnapshot.exists()?Number(memberSnapshot.data().totalSpent)||0:0;
-        const amount=Math.max(0,Number(order.subtotal)-Number(order.discount||0)-Number(order.couponDiscount||0));
-        transaction.set(memberRef,{totalSpent:Math.max(0,total+(shouldCount?amount:-amount)),updatedAt:serverTimestamp()},{merge:true});
+        const amount=Math.max(0,Number(order.subtotal)-Number(order.discount||0)-Number(order.couponDiscount||0)-redeemed);
+        const rate=pointSettings?.exists()?Math.max(0,Math.floor(Number(pointSettings.data().pointsPer100)||0)):0;
+        const earned=shouldCount&&!wasCounted?Math.floor(amount/100)*rate:Number(order.pointsEarned||0);
+        const earnDelta=shouldCount!==wasCounted?(shouldCount?earned:-earned):0;
+        const returnDelta=restore?redeemed:reserve?-redeemed:0;
+        const balance=memberSnapshot.exists()?Number(memberSnapshot.data().pointsBalance||0):0;
+        if(reserve&&balance+earnDelta+returnDelta<0)throw new Error("會員點數不足，無法恢復訂單。");
+        transaction.set(memberRef,{totalSpent:Math.max(0,total+(shouldCount!==wasCounted?(shouldCount?amount:-amount):0)),pointsBalance:balance+earnDelta+returnDelta,updatedAt:serverTimestamp()},{merge:true});
+        if(earnDelta||returnDelta)transaction.set(doc(collection(db,"members",order.uid,"pointEvents")),{orderId:id,amount:earnDelta+returnDelta,reason:restore?"取消退還與扣回":reserve?"恢復訂單":shouldCount?"付款累點":"付款撤回",createdAt:serverTimestamp()});
+        if(shouldCount&&!wasCounted)order.pointsEarned=earned;
       }
       const stockRestored=restore?true:reserve?false:wasRestored;
-      transaction.update(orderRef,{status,countedInVip:shouldCount,stockRestored});
+      transaction.update(orderRef,{status,countedInVip:shouldCount,stockRestored,pointsEarned:Number(order.pointsEarned||0)});
       return {...order,id,previousStatus:order.status,status};
     });
   },
  async reportPayment(orderId,report){await updateDoc(doc(db,'orders',orderId),{payerAccountLast6:report.payerAccountLast6,reportedTransferAt:report.reportedTransferAt,paymentReportedAt:serverTimestamp(),paymentAmount:report.paymentAmount,paymentNote:report.paymentNote,status:'待確認收款'})},
- async placeOrder(lines,customer){if(!settingsDocumentExists||!Number.isFinite(Number(settings.shipping))||!Number.isFinite(Number(settings.freeShipping)))throw new Error('正式商店運費設定尚未載入，暫時無法結帳。');const id='SD'+taipeiDateParts()+'-'+Math.random().toString(36).slice(2,8).toUpperCase(),orderRef=doc(db,'orders',id),groups=new Map();for(const line of lines){if(!groups.has(line.productId))groups.set(line.productId,[]);const rows=groups.get(line.productId),variantKey=`${line.size}-${line.color}`,existing=rows.find(x=>x.variantKey===variantKey);if(existing)existing.quantity+=line.qty;else rows.push({variantKey,quantity:line.qty})}const stockItems=lines.map(line=>({productId:line.productId,variantKey:`${line.size}-${line.color}`,quantity:line.qty}));if(stockItems.length>4)throw new Error('單筆訂單最多 4 種商品規格，請分開下單。');return runTransaction(db,async transaction=>{const memberSnapshot=await transaction.get(doc(db,'members',currentUser.uid));memberTotalSpent=memberSnapshot.exists()?Number(memberSnapshot.data().totalSpent)||0:0;const couponCode=appliedCoupon?.code||null,couponRef=couponCode?doc(db,'coupons',couponCode):null,couponSnapshot=couponRef?await transaction.get(couponRef):null;const snapshots=new Map();for(const productId of groups.keys()){const ref=doc(db,'products',productId);snapshots.set(productId,{ref,snapshot:await transaction.get(ref)})}let subtotal=0;const savedItems=lines.map(line=>{const snapshot=snapshots.get(line.productId).snapshot;if(!snapshot.exists())throw new Error('商品已不存在，請重新整理商品列表。');const product=snapshot.data();if(product.status!=='published')throw new Error(`${product.name} 已下架，請移除後再結帳。`);const price=effectiveProductPrice(product);if(price!==line.price)throw new Error("商品特賣價格已變更，請重新確認金額後送出。");subtotal+=price*line.qty;return {productId:line.productId,name:product.name,size:line.size,color:line.color,qty:line.qty,price}});const isVip=memberTotalSpent>=10000,discount=isVip?Math.round(subtotal*0.05):0,discountedSubtotal=subtotal-discount;let couponDiscount=0;if(couponCode){if(!couponSnapshot?.exists())throw new Error('優惠碼不存在或已移除，請重新套用。');const coupon=couponSnapshot.data(),expiresAt=coupon.expiresAt?.toDate?coupon.expiresAt.toDate():coupon.expiresAt?new Date(coupon.expiresAt):null;if(coupon.ownerUid&&coupon.ownerUid!==currentUser.uid)throw new Error('此優惠碼專屬其他會員。');if(!coupon.active)throw new Error('此優惠碼目前未啟用。');if(expiresAt&&expiresAt.getTime()<=Date.now())throw new Error('此優惠碼已過期。');if(discountedSubtotal<Number(coupon.minSpend||0))throw new Error('未達此優惠碼最低消費。');if(coupon.usageLimit!=null&&Number(coupon.usedCount||0)>=Number(coupon.usageLimit))throw new Error('此優惠碼已達使用上限。');couponDiscount=coupon.type==='percent'?Math.round(discountedSubtotal*(100-Number(coupon.value))/100):Number(coupon.value);if(couponDiscount<=0||couponDiscount>discountedSubtotal)throw new Error('優惠碼折扣不可超過折扣後商品小計。');transaction.update(couponRef,{usedCount:Number(coupon.usedCount||0)+1,lastOrderId:id})}const finalSubtotal=discountedSubtotal-couponDiscount,shipping=finalSubtotal>=settings.freeShipping?0:Number(settings.shipping);for(const [productId,changes] of groups){const {ref,snapshot}=snapshots.get(productId),product=snapshot.data(),stock={...(product.stock||{})};for(const change of changes){if((Number(stock[change.variantKey])||0)<change.quantity)throw new Error(`${product.name} ${change.variantKey.replace('-',' / ')} 庫存不足，請調整購物袋。`);stock[change.variantKey]-=change.quantity}transaction.update(ref,{stock,checkoutOrderId:orderRef.id,checkoutStockChanges:changes.map(change=>({productId,...change}))})}const order={uid:currentUser.uid,customer,items:savedItems,stockItems,subtotal,discount,isVip,countedInVip:false,couponCode,couponDiscount,shipping,total:finalSubtotal+shipping,status:'待匯款',createdAt:serverTimestamp(),payerAccountLast6:null,reportedTransferAt:null,paymentReportedAt:null,paymentAmount:null,paymentNote:'',virtualAccount:null};transaction.set(orderRef,order);return {...order,id:orderRef.id,createdAt:new Date()}})}
+ async placeOrder(lines,customer){if(!settingsDocumentExists||!Number.isFinite(Number(settings.shipping))||!Number.isFinite(Number(settings.freeShipping)))throw new Error('正式商店運費設定尚未載入，暫時無法結帳。');const id='SD'+taipeiDateParts()+'-'+Math.random().toString(36).slice(2,8).toUpperCase(),orderRef=doc(db,'orders',id),groups=new Map();for(const line of lines){if(!groups.has(line.productId))groups.set(line.productId,[]);const rows=groups.get(line.productId),variantKey=`${line.size}-${line.color}`,existing=rows.find(x=>x.variantKey===variantKey);if(existing)existing.quantity+=line.qty;else rows.push({variantKey,quantity:line.qty})}const stockItems=lines.map(line=>({productId:line.productId,variantKey:`${line.size}-${line.color}`,quantity:line.qty}));if(stockItems.length>4)throw new Error('單筆訂單最多 4 種商品規格，請分開下單。');return runTransaction(db,async transaction=>{const memberSnapshot=await transaction.get(doc(db,'members',currentUser.uid));memberTotalSpent=memberSnapshot.exists()?Number(memberSnapshot.data().totalSpent)||0:0;memberPoints=memberSnapshot.exists()?Math.max(0,Number(memberSnapshot.data().pointsBalance)||0):0;const couponCode=appliedCoupon?.code||null,couponRef=couponCode?doc(db,'coupons',couponCode):null,couponSnapshot=couponRef?await transaction.get(couponRef):null;const snapshots=new Map();for(const productId of groups.keys()){const ref=doc(db,'products',productId);snapshots.set(productId,{ref,snapshot:await transaction.get(ref)})}let subtotal=0;const savedItems=lines.map(line=>{const snapshot=snapshots.get(line.productId).snapshot;if(!snapshot.exists())throw new Error('商品已不存在，請重新整理商品列表。');const product=snapshot.data();if(product.status!=='published')throw new Error(`${product.name} 已下架，請移除後再結帳。`);const price=effectiveProductPrice(product);if(price!==line.price)throw new Error("商品特賣價格已變更，請重新確認金額後送出。");subtotal+=price*line.qty;return {productId:line.productId,name:product.name,size:line.size,color:line.color,qty:line.qty,price}});const isVip=memberTotalSpent>=10000,discount=isVip?Math.round(subtotal*0.05):0,discountedSubtotal=subtotal-discount;let couponDiscount=0;if(couponCode){if(!couponSnapshot?.exists())throw new Error('優惠碼不存在或已移除，請重新套用。');const coupon=couponSnapshot.data(),expiresAt=coupon.expiresAt?.toDate?coupon.expiresAt.toDate():coupon.expiresAt?new Date(coupon.expiresAt):null;if(coupon.ownerUid&&coupon.ownerUid!==currentUser.uid)throw new Error('此優惠碼專屬其他會員。');if(!coupon.active)throw new Error('此優惠碼目前未啟用。');if(expiresAt&&expiresAt.getTime()<=Date.now())throw new Error('此優惠碼已過期。');if(discountedSubtotal<Number(coupon.minSpend||0))throw new Error('未達此優惠碼最低消費。');if(coupon.usageLimit!=null&&Number(coupon.usedCount||0)>=Number(coupon.usageLimit))throw new Error('此優惠碼已達使用上限。');couponDiscount=coupon.type==='percent'?Math.round(discountedSubtotal*(100-Number(coupon.value))/100):Number(coupon.value);if(couponDiscount<=0||couponDiscount>discountedSubtotal)throw new Error('優惠碼折扣不可超過折扣後商品小計。');transaction.update(couponRef,{usedCount:Number(coupon.usedCount||0)+1,lastOrderId:id})}const finalSubtotal=discountedSubtotal-couponDiscount,shipping=finalSubtotal>=settings.freeShipping?0:Number(settings.shipping);const pointsRedeemed=selectedPoints;if(!Number.isInteger(pointsRedeemed)||pointsRedeemed<0||pointsRedeemed>memberPoints||pointsRedeemed>finalSubtotal)throw new Error("點數餘額或折抵金額已變更。");if(pointsRedeemed)transaction.update(doc(db,"members",currentUser.uid),{pointsBalance:memberPoints-pointsRedeemed,lastPointsOrderId:id,updatedAt:serverTimestamp()});for(const [productId,changes] of groups){const {ref,snapshot}=snapshots.get(productId),product=snapshot.data(),stock={...(product.stock||{})};for(const change of changes){if((Number(stock[change.variantKey])||0)<change.quantity)throw new Error(`${product.name} ${change.variantKey.replace('-',' / ')} 庫存不足，請調整購物袋。`);stock[change.variantKey]-=change.quantity}transaction.update(ref,{stock,checkoutOrderId:orderRef.id,checkoutStockChanges:changes.map(change=>({productId,...change}))})}const order={uid:currentUser.uid,customer,items:savedItems,stockItems,subtotal,discount,isVip,countedInVip:false,couponCode,couponDiscount,pointsRedeemed,pointsDiscount:pointsRedeemed,shipping,total:finalSubtotal-pointsRedeemed+shipping,status:'待匯款',createdAt:serverTimestamp(),payerAccountLast6:null,reportedTransferAt:null,paymentReportedAt:null,paymentAmount:null,paymentNote:'',virtualAccount:null};transaction.set(orderRef,order);return {...order,id:orderRef.id,createdAt:new Date()}})}
 };
-let productRequestVersion=0,productLoadError=null;
+let productRequestVersion=0,productLoadError=null,memberPoints=0,selectedPoints=0;
 let products=[],productsLoaded=false,settings={},cart=Store.cart(),category='全部',editing=null,currentUser=null,isAdminUser=false,settingsDocumentExists=false,memberTotalSpent=0,appliedCoupon=null,couponAdminEditing=null,favoriteIds=[],memberProfile=null,deepLinkHandled=false,orderNotificationsUnsubscribe=null,recentViewIds=(()=>{try{return JSON.parse(localStorage.getItem('stardust_recent')||'[]')}catch{return []}})();
 function isPublished(product){return product.status==='published'}
 // 訂單編號與各頁日期共用台北時區。
@@ -331,7 +342,7 @@ document.querySelector('#checkout-form').onsubmit=async e=>{
    try{order=await Store.placeOrder(data.map(x=>({productId:x.productId,name:x.product.name,size:x.size,color:x.color,qty:x.qty,price:x.product.price})),customer)}catch(error){alert(`訂單未建立：${error.message||error}`);await refreshStoreData();if(document.querySelector('#checkout-modal')?.classList.contains('open'))renderCheckoutSummary();return}
    void notifyLineOrder(order.id,'created');
    void sendOrderEmail(order.id,'created');
-  cart=[];appliedCoupon=null;Store.saveCart(cart);renderCart();
+  cart=[];appliedCoupon=null;selectedPoints=0;Store.saveCart(cart);renderCart();
   showOrderConfirmation(order,form);
   void Store.loadProducts().then(()=>renderProducts()).catch(error=>{console.error('商品庫存重新載入失敗',error);renderProducts()});
 };
@@ -397,6 +408,7 @@ async function renderAdmin(){
     ['#admin-coupons','優惠碼',renderCoupons],
     ['#admin-reviews','評價',renderReviewsAdmin],
     ['#admin-shows','買家秀',renderShowsAdmin],
+    ['#admin-abandoned','棄單提醒',renderAbandonedAdmin],
     ['#admin-notifications','補貨通知',renderRestockAdmin],
     ['#admin-subscribers','新品訂閱',renderSubscribersAdmin],
     ['#admin-members','會員資料',renderMembersAdmin]
@@ -437,8 +449,8 @@ async function renderRestockAdmin(){const rows=await Store.stockNotifications(),
 async function renderSubscribersAdmin(){const rows=await Store.subscriptions(),target=document.querySelector('#admin-subscribers');target.innerHTML=`<h2>新品通知訂閱（${rows.length}）</h2><button id="export-subscribers">匯出 CSV</button>${rows.length?rows.map(row=>`<div class="admin-row"><div><strong>${esc(row.email)}</strong><small>會員 ${esc(row.uid)}　｜　訂閱更新 ${row.updatedAt?dateTimeInTaipei(row.updatedAt):'—'}</small></div></div>`).join(''):'<p class="status">目前沒有訂閱者。</p>'}`;target.querySelector('#export-subscribers').onclick=()=>{const csv='\uFEFFEmail,UID\r\n'+rows.map(row=>`"${String(row.email||'').replaceAll('"','""')}","${String(row.uid||'').replaceAll('"','""')}"`).join('\r\n'),url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),anchor=document.createElement('a');anchor.href=url;anchor.download='stardust-subscribers.csv';anchor.click();URL.revokeObjectURL(url)} }
 async function renderMembersAdmin(){const [profiles,favorites]=await Promise.all([Store.memberProfiles(),Store.allFavorites()]),target=document.querySelector('#admin-members'),counts=new Map();for(const favorite of favorites)counts.set(favorite.uid,(counts.get(favorite.uid)||0)+1);target.innerHTML=`<h2>會員資料（${profiles.length}）</h2>${profiles.length?profiles.map(profile=>`<div class="admin-row"><div><strong>${esc(profile.id)}</strong><small>生日 ${profile.birthdayMonth} 月 ${profile.birthdayDay} 日　｜　收藏 ${counts.get(profile.id)||0} 項</small></div></div>`).join(''):'<p class="status">目前沒有會員資料。</p>'}`}
 function renderSettings(){
-  document.querySelector('#admin-settings').innerHTML=`<h2>商店設定</h2><div class="admin-form"><label>匯款銀行<input id="set-bank" value="${esc(settings.bank||'')}"></label><label>銀行代碼<input id="set-code" value="${esc(settings.bankCode||'')}"></label><label>匯款帳號<input id="set-account" value="${esc(settings.account||'')}"></label><label>戶名<input id="set-holder" value="${esc(settings.holder||'')}"></label><label>超商運費<input id="set-shipping" type="number" value="${settings.shipping??''}"></label><label>免運門檻<input id="set-free" type="number" value="${settings.freeShipping??''}"></label><label>客服 LINE 顯示名稱<input id="set-line" value="${esc(settings.line||'')}"></label><label>客服 LINE 連結<input id="set-line-url" type="url" value="${esc(settings.lineUrl&&settings.lineUrl!=='https://line.me/'?settings.lineUrl:'https://lin.ee/6Xiu3WY')}"></label><label class="wide">首頁標題<input id="set-hero-title" value="${esc(settings.heroTitle||'')}"></label><label class="wide">首頁副標題<input id="set-hero-subtitle" value="${esc(settings.heroSubtitle||'')}"></label><label class="wide">首頁大圖網址（留空顯示星心漸層）<input id="set-hero-image" type="url" value="${esc(settings.heroImage||'')}"></label><label class="wide">購物說明（每行一段）<textarea id="set-shopping-info" rows="8">${esc(settings.shoppingInfo||'')}</textarea></label></div><button id="save-settings">儲存設定</button>`;
-  document.querySelector('#save-settings').onclick=async()=>{settings={...settings,bank:document.querySelector('#set-bank').value,bankCode:document.querySelector('#set-code').value,account:document.querySelector('#set-account').value,holder:document.querySelector('#set-holder').value,shipping:Number(document.querySelector('#set-shipping').value)||0,freeShipping:Number(document.querySelector('#set-free').value)||0,line:document.querySelector('#set-line').value,lineUrl:document.querySelector('#set-line-url').value.trim(),shoppingInfo:document.querySelector('#set-shopping-info').value,heroTitle:document.querySelector('#set-hero-title').value,heroSubtitle:document.querySelector('#set-hero-subtitle').value,heroImage:document.querySelector('#set-hero-image').value.trim()};try{await Store.saveSettings(settings);renderCart();renderLineLink();renderHero();alert('設定已儲存')}catch(error){alert('設定儲存失敗：'+error.message)}};
+  document.querySelector('#admin-settings').innerHTML=`<h2>商店設定</h2><div class="admin-form"><label>匯款銀行<input id="set-bank" value="${esc(settings.bank||'')}"></label><label>銀行代碼<input id="set-code" value="${esc(settings.bankCode||'')}"></label><label>匯款帳號<input id="set-account" value="${esc(settings.account||'')}"></label><label>戶名<input id="set-holder" value="${esc(settings.holder||'')}"></label><label>超商運費<input id="set-shipping" type="number" value="${settings.shipping??''}"></label><label>每 NT$100 累積點數<input id="set-points-rate" type="number" min="0" max="100" step="1" value="${settings.pointsPer100??0}"></label><label>免運門檻<input id="set-free" type="number" value="${settings.freeShipping??''}"></label><label>客服 LINE 顯示名稱<input id="set-line" value="${esc(settings.line||'')}"></label><label>客服 LINE 連結<input id="set-line-url" type="url" value="${esc(settings.lineUrl&&settings.lineUrl!=='https://line.me/'?settings.lineUrl:'https://lin.ee/6Xiu3WY')}"></label><label class="wide">首頁標題<input id="set-hero-title" value="${esc(settings.heroTitle||'')}"></label><label class="wide">首頁副標題<input id="set-hero-subtitle" value="${esc(settings.heroSubtitle||'')}"></label><label class="wide">首頁大圖網址（留空顯示星心漸層）<input id="set-hero-image" type="url" value="${esc(settings.heroImage||'')}"></label><label class="wide">購物說明（每行一段）<textarea id="set-shopping-info" rows="8">${esc(settings.shoppingInfo||'')}</textarea></label></div><button id="save-settings">儲存設定</button>`;
+  document.querySelector('#save-settings').onclick=async()=>{const rate=Number(document.querySelector("#set-points-rate").value);if(!Number.isInteger(rate)||rate<0||rate>100){alert("點數比例需為 0 至 100 的整數。");return}settings={...settings,pointsPer100:rate,bank:document.querySelector('#set-bank').value,bankCode:document.querySelector('#set-code').value,account:document.querySelector('#set-account').value,holder:document.querySelector('#set-holder').value,shipping:Number(document.querySelector('#set-shipping').value)||0,freeShipping:Number(document.querySelector('#set-free').value)||0,line:document.querySelector('#set-line').value,lineUrl:document.querySelector('#set-line-url').value.trim(),shoppingInfo:document.querySelector('#set-shopping-info').value,heroTitle:document.querySelector('#set-hero-title').value,heroSubtitle:document.querySelector('#set-hero-subtitle').value,heroImage:document.querySelector('#set-hero-image').value.trim()};try{await Store.saveSettings(settings);renderCart();renderLineLink();renderHero();alert('設定已儲存')}catch(error){alert('設定儲存失敗：'+error.message)}};
 }
 async function bindLookup(){
   document.querySelector('#lookup-form').onsubmit=async e=>{
@@ -647,7 +659,7 @@ async function openMemberArea(){
     if(entry&&!entry.querySelector('.auth-provider-options')){
       const options=document.createElement('div');options.className='auth-provider-options';entry.append(options);addProviderButtons(options);
     }
-  }else await renderAccountBindings(page);
+  }else {await renderAccountBindings(page);await renderPointHistory(page)}
 }
 async function notifyLineOrder(orderId,event){
   if(!['created','paid','shipped','arrived'].includes(event)){console.warn('LINE 通知事件無效');return}
@@ -819,7 +831,71 @@ function renderShippingRecommendations(target, subtotal) {
 }
 
 function renderCart(){renderCartBase();renderShippingRecommendations(document.querySelector("#cart-recommendations"),shippingRecommendationSubtotal())}
-function renderCheckoutSummary(){renderCheckoutSummaryBase();renderShippingRecommendations(document.querySelector("#checkout-recommendations"),shippingRecommendationSubtotal())}
+function renderCheckoutSummary(){renderCheckoutSummaryBase();renderShippingRecommendations(document.querySelector("#checkout-recommendations"),shippingRecommendationSubtotal());renderPointCheckout()}
 function shippingRecommendationSubtotal(){const subtotal=cartData().reduce((n,x)=>n+x.qty*x.product.price,0),vip=memberTotalSpent>=10000?Math.round(subtotal*.05):0,base=subtotal-vip,coupon=appliedCoupon?(appliedCoupon.type==="percent"?Math.round(base*(100-Number(appliedCoupon.value))/100):Number(appliedCoupon.value)):0;return Math.max(0,base-coupon)}
 
 document.querySelector("#buyer-shows-open")?.addEventListener("click",()=>void openBuyerShows());
+undefined
+let cartSyncTimer=null,cartSyncVersion=0;
+const saveCartWithPointsBase=Store.saveCart.bind(Store);
+Store.saveCart=value=>{
+  saveCartWithPointsBase(value);
+  const version=++cartSyncVersion;
+  clearTimeout(cartSyncTimer);
+  cartSyncTimer=setTimeout(()=>void syncAbandonedCart(version),1200);
+};
+async function syncAbandonedCart(version){
+  const user=auth.currentUser;
+  if(!user||IS_ADMIN_PAGE)return;
+  try{
+    const account=await lineApi('/account',{headers:await lineAuthHeaders()});
+    if(!account.lineLinked||version!==cartSyncVersion||auth.currentUser?.uid!==user.uid)return;
+    const ref=doc(db,'abandonedCarts',user.uid);
+    if(!cart.length){await deleteDoc(ref);return}
+    await setDoc(ref,{uid:user.uid,items:cart.slice(0,4).map(x=>({productId:x.productId,qty:x.qty,size:x.size,color:x.color})),updatedAt:serverTimestamp()});
+  }catch(error){console.warn('棄單資料同步失敗',error)}
+}
+onAuthStateChanged(auth,()=>{++cartSyncVersion;clearTimeout(cartSyncTimer);if(!IS_ADMIN_PAGE&&auth.currentUser)cartSyncTimer=setTimeout(()=>void syncAbandonedCart(cartSyncVersion),1200)});
+function renderPointCheckout(){
+  const input=document.querySelector('#points-redeem'),hint=document.querySelector('#points-hint');
+  if(!input||!hint)return;
+  const limit=Math.min(memberPoints,shippingRecommendationSubtotal());
+  selectedPoints=Math.max(0,Math.min(selectedPoints,limit));
+  input.max=String(limit);input.value=String(selectedPoints);
+  hint.textContent='可用 '+memberPoints+' 點，1 點折 NT$1。';
+  input.onchange=()=>{selectedPoints=Math.max(0,Math.min(limit,Math.floor(Number(input.value)||0)));renderCheckoutSummary()};
+  if(!selectedPoints)return;
+  const totals=document.querySelector('#checkout-totals'),grand=totals.querySelector('.checkout-grand');
+  if(grand){
+    const line=document.createElement('div');line.className='checkout-item';line.textContent='點數折抵 − '+money(selectedPoints);
+    grand.before(line);
+    const total=shippingRecommendationSubtotal(),shipping=total>=settings.freeShipping?0:Number(settings.shipping);
+    grand.querySelector('strong').textContent=money(total-selectedPoints+shipping);
+    document.querySelector('#checkout-total').textContent=money(total-selectedPoints+shipping);
+  }
+}
+async function renderPointHistory(page){
+  if(!currentUser||page.querySelector('.member-point-history'))return;
+  const uid=currentUser.uid,section=document.createElement('section');section.className='member-point-history';
+  section.innerHTML='<h3>會員點數</h3><p>可用點數：'+memberPoints+' 點</p><div>載入異動紀錄中…</div>';
+  page.append(section);
+  try{
+    const [events,orders]=await Promise.all([getDocs(collection(db,'members',uid,'pointEvents')),getDocs(query(collection(db,'orders'),where('uid','==',uid)))]);
+    const rows=events.docs.map(d=>d.data()).sort((a,b)=>dateValue(b.createdAt)-dateValue(a.createdAt));
+    const redemptions=orders.docs.map(d=>({...d.data(),id:d.id})).filter(o=>o.pointsRedeemed>0);
+    section.lastElementChild.innerHTML=rows.map(r=>'<p>'+esc(r.reason)+' '+(r.amount>0?'+':'')+r.amount+' 點 · '+esc(r.orderId)+'</p>').join('')+
+      redemptions.map(o=>'<p>訂單折抵 −'+o.pointsRedeemed+' 點 · '+esc(o.id)+'</p>').join('')||'<p>尚無點數異動。</p>';
+  }catch(error){section.lastElementChild.textContent='點數紀錄暫時無法載入。';console.warn(error)}
+}
+async function renderAbandonedAdmin(){
+  const target=document.querySelector('#admin-abandoned');
+  const snap=await getDocs(collection(db,'abandonedCarts'));
+  target.innerHTML='<h2>棄單提醒</h2><p>僅列出已登入並綁定 LINE 的購物袋，請確認後手動提醒。</p>'+
+    (snap.docs.map(d=>{const c=d.data();return '<div class="admin-row"><div><strong>'+esc(c.uid)+'</strong><small>'+dateTimeInTaipei(c.updatedAt)+' · '+c.items.reduce((n,x)=>n+Number(x.qty||0),0)+' 件</small></div><button data-remind="'+esc(d.id)+'">LINE 提醒</button></div>'}).join('')||'<p>目前沒有待提醒購物袋。</p>');
+  target.querySelectorAll('[data-remind]').forEach(button=>button.onclick=async()=>{
+    if(!confirm('確定傳送一次 LINE 購物袋提醒？'))return;
+    button.disabled=true;
+    try{const result=await lineApi('/cart/remind',{method:'POST',headers:await lineAuthHeaders(),body:JSON.stringify({uid:button.dataset.remind})});alert(result.skipped?'此購物袋已提醒或處理中。':'LINE 提醒已送出。')}
+    catch(error){alert('提醒失敗：'+error.message)}finally{button.disabled=false}
+  });
+}

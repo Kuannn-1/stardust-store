@@ -313,6 +313,32 @@ async function pushOrder(request, env) {
     throw error;
   }
 }
+// 棄單提醒僅由管理員手動觸發。
+async function remindCart(request, env) {
+  const user = await firebaseUser(request, env);
+  const admin = user.email_verified === true && (env.ADMIN_EMAILS || "").split(",").map(x=>x.trim().toLowerCase()).includes(String(user.email || "").toLowerCase());
+  if (!admin) throw new HttpError(403, "無管理員權限");
+  const { uid } = await request.json();
+  if (typeof uid !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(uid)) throw new HttpError(400, "會員格式錯誤");
+  const cart = await getDocument(env, "abandonedCarts", uid);
+  const account = await getDocument(env, "lineAccounts", uid);
+  const lineId = account?.fields?.lineId?.stringValue;
+  const revision = cart?.fields?.updatedAt?.timestampValue;
+  if (!lineId || !revision || !cart?.fields?.items?.arrayValue?.values?.length) throw new HttpError(404, "沒有可提醒的購物袋");
+  const key = "cart-reminder:" + uid + ":" + revision;
+  const claim = await stateCall(env, key, "claim");
+  if (!claim.claimed) return json({ skipped: true });
+  try {
+    const response = await fetch("https://api.line.me/v2/bot/message/push", { method: "POST", headers: {
+      Authorization: "Bearer " + env.LINE_MESSAGING_ACCESS_TOKEN, "Content-Type": "application/json", "X-Line-Retry-Key": claim.retryKey
+    }, body: JSON.stringify({ to: lineId, messages: [{ type: "text", text: "你的 Stardust 購物袋還有商品，歡迎回商店繼續結帳。 " + env.APP_URL }] }) });
+    const accepted = response.ok || (response.status === 409 && response.headers.get("x-line-accepted-request-id"));
+    console.log("LINE cart reminder response", { status: response.status, accepted: Boolean(accepted) });
+    if (!accepted) throw new HttpError(502, "LINE 提醒失敗");
+    await stateCall(env, key, "finish", { retryKey: claim.retryKey });
+    return json({ ok: true });
+  } catch (error) { await stateCall(env, key, "release", { retryKey: claim.retryKey }); throw error; }
+}
 export default {
   async fetch(request, env) {
     const url = new URL(request.url), origin = request.headers.get('Origin');
@@ -345,7 +371,8 @@ export default {
         } else if (url.pathname === '/account' && request.method === 'GET') {
           const user = await firebaseUser(request, env);
           response = json({ lineLinked: Boolean(await getDocument(env, 'lineAccounts', user.sub)) });
-        } else if (url.pathname === '/orders/notify' && request.method === 'POST') response = await pushOrder(request, env);
+        } else if (url.pathname === "/cart/remind" && request.method === "POST") response = await remindCart(request, env);
+        else if (url.pathname === '/orders/notify' && request.method === 'POST') response = await pushOrder(request, env);
         else throw new HttpError(404, '找不到端點');
       }
     } catch (error) {
