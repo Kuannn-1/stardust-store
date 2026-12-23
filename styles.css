@@ -496,3 +496,8 @@ html:not([data-facebook-enabled="true"]) [data-auth-provider="facebook.com"] { d
 .buyer-show { margin:16px 0; }
 .shipping-recommendations { padding:10px 0; }
 .shipping-recommendations button { margin:4px; }
+
+.member-notifications { margin: 16px 0; padding: 16px; border: 1px solid #aaaeb5; border-radius: 14px; }
+.member-notification { padding: 10px 0; border-bottom: 1px solid #8886; }
+.member-notification p { margin: 4px 0; }
+.notification-unread { margin-left: 8px; font-size: 12px; color: inherit; font-weight: 700; }

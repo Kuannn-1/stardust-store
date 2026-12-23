@@ -108,7 +108,7 @@ const Store={
         if(shouldCount&&!wasCounted)order.pointsEarned=earned;
       }
       const stockRestored=restore?true:reserve?false:wasRestored;
-      transaction.update(orderRef,{status,countedInVip:shouldCount,stockRestored,pointsEarned:Number(order.pointsEarned||0)});
+      transaction.update(orderRef,{status,statusUpdatedAt:serverTimestamp(),countedInVip:shouldCount,stockRestored,pointsEarned:Number(order.pointsEarned||0)});
       return {...order,id,previousStatus:order.status,status};
     });
   },
@@ -675,7 +675,7 @@ async function openMemberArea(){
     if(entry&&!entry.querySelector('.auth-provider-options')){
       const options=document.createElement('div');options.className='auth-provider-options';entry.append(options);addProviderButtons(options);
     }
-  }else {await renderAccountBindings(page);await renderPointHistory(page)}
+  }else {await renderMemberNotifications(page);await renderAccountBindings(page);await renderPointHistory(page)}
 }
 async function notifyLineOrder(orderId,event){
   if(!['created','paid','shipped','arrived'].includes(event)){console.warn('LINE 通知事件無效');return}
@@ -972,3 +972,62 @@ async function notifyReturnStatus(requestId,orderId){
   ]);
   for(const result of results)if(result.status==='rejected')console.warn('退換貨通知失敗',result.reason);
 }
+
+let memberNotificationSubscriptions=[];
+function notificationReadKey(uid){return 'stardust_read_notifications_'+uid}
+function readNotificationKeys(uid){
+  try{return new Set(JSON.parse(localStorage.getItem(notificationReadKey(uid))||'[]'))}catch{return new Set()}
+}
+async function renderMemberNotifications(page=document.querySelector('#member-page')){
+  const user=auth.currentUser;
+  if(!user||!page||page.hidden)return;
+  let section=page.querySelector('.member-notifications');
+  if(!section){
+    section=document.createElement('section');section.className='member-notifications';
+    section.innerHTML='<h3>站內通知</h3><p>通知載入中…</p>';page.prepend(section);
+  }
+  const uid=user.uid;
+  const results=await Promise.allSettled([
+    getDocs(query(collection(db,'orders'),where('uid','==',uid))),
+    getDocs(query(collection(db,'returnRequests'),where('uid','==',uid)))
+  ]);
+  if(auth.currentUser?.uid!==uid||!section.isConnected)return;
+  const entries=[];
+  if(results[0].status==='fulfilled')for(const d of results[0].value.docs){
+    const o=d.data();
+    if(['待確認收款','已付款','備貨中','已出貨','已到貨','已完成','已取消'].includes(o.status))
+      entries.push({key:'order:'+d.id+':'+o.status,title:'訂單狀態',text:d.id+' · '+o.status,at:o.statusUpdatedAt||o.paymentReportedAt||o.createdAt});
+  }
+  if(results[1].status==='fulfilled')for(const d of results[1].value.docs){
+    const r=d.data(),stamp=dateValue(r.updatedAt||r.createdAt);
+    entries.push({key:'return:'+d.id+':'+r.status+':'+stamp,title:'退換貨通知',text:r.orderId+' · '+r.type+' · '+r.status,at:r.updatedAt||r.createdAt});
+  }
+  entries.sort((a,b)=>dateValue(b.at)-dateValue(a.at));
+  const read=readNotificationKeys(uid),unread=entries.filter(x=>!read.has(x.key)).length;
+  const failed=results.some(r=>r.status==='rejected');
+  section.innerHTML='<h3>站內通知'+(unread?' · '+unread+' 則未讀':'')+'</h3>'+
+    (failed?'<p>部分通知暫時無法載入。</p>':'')+
+    (entries.map(x=>'<article class="member-notification"><strong>'+esc(x.title)+'</strong>'+
+      (!read.has(x.key)?'<span class="notification-unread">未讀</span>':'')+
+      '<p>'+esc(x.text)+'</p>'+(x.at?'<small>'+dateTimeInTaipei(x.at)+'</small>':'')+'</article>').join('')||(!failed?'<p>目前沒有通知。</p>':''))+
+    (unread?'<button type="button" class="notification-mark-read">全部標為已讀</button>':'')+
+    (failed?'<button type="button" class="notification-retry">重新載入</button>':'');
+  section.querySelector('.notification-mark-read')?.addEventListener('click',()=>{
+    try{localStorage.setItem(notificationReadKey(uid),JSON.stringify(entries.map(x=>x.key)))}catch{}
+    void renderMemberNotifications(page);
+  });
+  section.querySelector('.notification-retry')?.addEventListener('click',()=>void renderMemberNotifications(page));
+}
+onAuthStateChanged(auth,user=>{
+  for(const unsubscribe of memberNotificationSubscriptions)unsubscribe();
+  memberNotificationSubscriptions=[];
+  if(!user||IS_ADMIN_PAGE)return;
+  const refresh=()=>{
+    const page=document.querySelector('#member-page');
+    if(page?.classList.contains('member-page')&&!page.hidden&&page.querySelector('.member-notifications'))void renderMemberNotifications(page);
+  };
+  for(const name of ['orders','returnRequests']){
+    memberNotificationSubscriptions.push(onSnapshot(query(collection(db,name),where('uid','==',user.uid)),refresh,
+      error=>console.warn('站內通知監聽失敗',name,error)));
+  }
+});
