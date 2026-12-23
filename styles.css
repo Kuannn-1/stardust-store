@@ -561,3 +561,20 @@ body:has(#result-modal.product-page-modal.open) #line-float{display:none!importa
 .share-link-fallback input{display:block;width:100%;padding:8px;background:#fff;color:#17181a;border:1px solid #aaa}
 .share-link-fallback button{margin-top:8px;color:#17181a;background:#fff;border:1px solid #aaa;padding:5px 12px}
 #result-modal.modal.open.product-page-modal .share-link-fallback label{color:#17181a!important}
+/* 結帳目前步驟使用銀底深字，深底上的其他步驟使用淺字。 */
+#checkout-modal.modal.open .checkout-steps>span.active{background:linear-gradient(120deg,#e7e8eb,#bfc1c7)!important;color:#17181a!important}
+#checkout-modal.modal.open .checkout-steps>span.done,
+#checkout-modal.modal.open .checkout-steps>span:not(.active):not(.done){color:#d4d5da!important}
+/* 商品頁的銀底元件不繼承深色彈窗的淺色文字。 */
+#result-modal.modal.open.product-page-modal .product-page-head>span,
+#result-modal.modal.open.product-page-modal .vip-banner,
+#result-modal.modal.open.product-page-modal .vip-banner *,
+#result-modal.modal.open.product-page-modal .size-helper,
+#result-modal.modal.open.product-page-modal .size-helper *,
+#result-modal.modal.open.product-page-modal .detail-photo .image-demo-tag,
+#result-modal.modal.open.product-page-modal .detail-accordions summary span{color:#24262b!important}
+#result-modal.modal.open.product-page-modal .size-helper small{color:#494b52!important}
+.mobile-nav small{color:#55585f}
+#story .eyebrow{color:#55585f}
+#result-modal.modal.open.product-page-modal .vip-banner>span{background:#333!important;color:#fff!important}
+#checkout-modal.modal.open button span{color:inherit!important}

@@ -253,7 +253,8 @@ function setCheckoutPresentation(open){
   if(open){
     modal.style.setProperty('z-index','2147483600','important');
     modal.style.setProperty('color','#f4f4f5','important');
-    modal.querySelectorAll('*:not(input):not(textarea):not(button)').forEach(node=>node.style.setProperty('color','#e5e6ea','important'));
+    // 清除舊的行內色彩，讓亮底與深底元件各自使用對應樣式。
+    modal.querySelectorAll('*:not(input):not(textarea):not(button)').forEach(node=>node.style.removeProperty('color'));
     modal.querySelectorAll('input,select,textarea').forEach(node=>{node.style.setProperty('background-color','#1a1a1f','important');node.style.setProperty('color','#f5f5f6','important');node.style.setProperty('border-color','#9a9ca4','important')});
     modal.querySelectorAll('select option').forEach(node=>{node.style.setProperty('background-color','#1a1a1f','important');node.style.setProperty('color','#f5f5f6','important')});
     modal.querySelectorAll('.coupon-entry button,.finder-button').forEach(node=>{node.style.setProperty('background','linear-gradient(125deg,#eceef1,#c4c6cc)','important');node.style.setProperty('color','#151518','important')});
