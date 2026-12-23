@@ -277,3 +277,15 @@ body:has(.modal.open) .subscribe-form,body:has(.modal.open) #line-float,body:has
 #admin.open.access-gate-open .admin-access-card .admin-access-x{position:absolute!important;top:10px;right:10px;z-index:2147483005!important;display:grid!important;place-items:center;width:42px;height:42px;min-width:42px;padding:0!important;margin:0!important;border:1px solid #aeb0b6!important;border-radius:50%!important;background:#f0f1f3!important;color:#111!important;font-size:27px;line-height:1;opacity:1!important;visibility:visible!important;pointer-events:auto!important}
 #admin.open.access-gate-open .admin-access-card .admin-access-close{background:#fff!important;color:#202124!important}
 @media(max-width:640px){.member-page{padding-top:calc(92px + env(safe-area-inset-top))!important}.member-page #member-page-signout{width:100%;max-width:360px}.modal.open{max-height:calc(100dvh - 32px - env(safe-area-inset-top));padding:34px 20px!important}#admin.open.access-gate-open .admin-access{padding:calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 12px)!important}#admin.open.access-gate-open .admin-access-card{width:100%;max-width:420px;padding:54px 20px 22px!important}#admin.open.access-gate-open .admin-access-card .admin-access-x{top:9px;right:9px}}
+/* 快速加入圓鈕固定在商品圖右下方，與圖角標籤錯開。 */
+#products .card-image{position:relative;overflow:hidden}
+#products .card-image>.quick-plus{position:absolute!important;z-index:13!important;right:10px!important;bottom:42px!important;left:auto!important;top:auto!important;width:36px;height:36px;padding:0!important;display:grid;place-items:center;border:1px solid #aeb0b7!important;border-radius:50%!important;background:linear-gradient(135deg,#e4e5e8,#bfc1c7)!important;color:#111!important;font-size:23px;line-height:1}
+@media(max-width:640px){#products .card-image>.quick-plus{right:8px!important;bottom:40px!important;width:33px;height:33px;font-size:21px}}
+/* 使用明確頁面狀態類別處理固定客服與訂閱區，避免 :has 選擇器或舊版快取造成漏藏。 */
+body.member-page-open #line-float,body.member-page-open .subscribe-form,body:has(#overlay.show) #line-float,body:has(#overlay.show) .subscribe-form,body:has(#admin.open) #line-float,body:has(#admin.open) .subscribe-form{display:none!important;visibility:hidden!important;pointer-events:none!important}
+body.member-page-open #member-page{padding-top:calc(92px + env(safe-area-inset-top))!important;scroll-margin-top:92px}
+#result-modal.modal.open h1,#result-modal.modal.open h2,#result-modal.modal.open h3,#result-modal.modal.open h4,#result-modal.modal.open p,#result-modal.modal.open label,#result-modal.modal.open strong,#result-modal.modal.open span,#result-modal.modal.open .eyebrow{color:#f2f3f5!important}
+#result-modal.modal.open .eyebrow,#result-modal.modal.open p:not(.eyebrow),#result-modal.modal.open small{color:#cbd0d7!important}
+#admin.open.access-gate-open .admin-access-card,#admin.open.access-gate-open .admin-access-card *{box-sizing:border-box}
+#admin.open.access-gate-open .admin-access-card{background:#fff!important;color:#17181a!important;overflow:visible!important}
+#admin.open.access-gate-open .admin-access-card .admin-access-x{top:12px!important;right:12px!important}
