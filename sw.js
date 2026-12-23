@@ -1,8 +1,9 @@
-const CACHE_NAME = 'stardust-store-static-v9-admin-light-v6';
+const CACHE_NAME = 'stardust-store-static-v10-admin-page-v2';
 const CORE_FILES = [
   './',
   './index.html',
   './admin.html',
+  './admin.css',
   './styles.css',
   './app.js',
   './assets/favicon.ico',
