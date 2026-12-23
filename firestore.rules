@@ -15,6 +15,15 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // 特賣有效性以伺服器時間判斷，逾期一律驗證原價。
+    function effectivePrice(product) {
+      return 'salePrice' in product && 'saleEndsAt' in product
+        && product.salePrice is int && product.salePrice > 0
+        && product.salePrice < product.price
+        && product.saleEndsAt is timestamp && request.time < product.saleEndsAt
+        ? product.salePrice : product.price;
+    }
+
     // 檢查一筆購物規格是否在同一個 transaction 中扣了正確庫存。
     function validStockLine(orderId, stockItem, orderItem) {
       let productPath = /databases/$(database)/documents/products/$(stockItem.productId);
@@ -29,7 +38,7 @@ service cloud.firestore {
         && orderItem.productId == stockItem.productId
         && orderItem.size + '-' + orderItem.color == stockItem.variantKey
         && orderItem.qty == stockItem.quantity
-        && orderItem.price == afterProduct.price
+        && orderItem.price == effectivePrice(afterProduct)
         && afterProduct.status == 'published'
         && afterProduct.checkoutOrderId == orderId
         && afterProduct.checkoutStockChanges.hasAny([stockItem]);

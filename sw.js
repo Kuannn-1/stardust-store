@@ -1,11 +1,11 @@
-const CACHE_NAME = 'stardust-store-static-v30-product-grid-v27';
+const CACHE_NAME = 'stardust-store-static-v31-product-sale-v28';
 const CORE_FILES = [
   './',
   './index.html',
   './admin.html',
-  './admin.css?v=product-grid-v27',
-  './styles.css?v=product-grid-v27',
-  './app.js?v=product-grid-v27',
+  './admin.css?v=product-sale-v28',
+  './styles.css?v=product-sale-v28',
+  './app.js?v=product-sale-v28',
   './assets/favicon.ico',
   './assets/favicon-32.png',
   './assets/icon-180.png',

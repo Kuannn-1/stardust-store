@@ -456,3 +456,16 @@ body.checkout-open>.topbar{visibility:hidden!important;pointer-events:none!impor
   #products.product-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
   #products .card-image{max-height:320px}
 }
+
+/* 特賣價格與所選規格庫存 */
+.sale-original{color:#666;font-size:.85em;font-weight:400}
+.sale-badge{display:inline-block;width:max-content;padding:3px 7px;border-radius:5px;background:#252525;color:#fff;font-size:10px;font-weight:700}
+.sale-countdown{display:block;margin-top:5px;color:#555;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+#products .card-price-row{flex-wrap:wrap}
+.detail-price .sale-original,.detail-price .sale-badge{margin-left:8px}
+.detail-sale-countdown{margin:0 15px 10px}
+.variant-stock-hint{margin:10px 15px;color:#333;font-size:13px}
+.variant-stock-hint[hidden]{display:none!important}
+.detail-inventory[hidden]{display:none!important}
+.variant-stock-track{display:block;height:6px;margin-top:6px;border-radius:10px;background:#dedee1;overflow:hidden}
+.variant-stock-track i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#777b84,#b5b8c0)}

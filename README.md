@@ -50,3 +50,7 @@ Firebase Web config 中的 API key 是用於識別 Firebase 專案的前端設�
 ## LINE 與 Facebook 登入
 
 Worker 部署、Firebase 與 LINE 設定方式請見 [worker/README.md](worker/README.md)。
+
+## 限時特賣
+
+啟用特賣前，請在 Firebase Console 重新發布本次的 `firestore.rules`。規則使用伺服器時間驗證有效特賣單價，逾期驗證原價。管理員可在商品編輯器填入特賣價與台北時間結束時間。清空兩欄可停用。
