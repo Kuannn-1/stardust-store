@@ -12,7 +12,18 @@ class HttpError extends Error {
 }
 async function fetchJson(url, options) {
   const response = await fetch(url, options);
-  if (!response.ok) throw new HttpError(502, '上游服務請求失敗');
+  if (!response.ok) {
+    // 僅記錄 LINE 的錯誤代碼，不記錄回應全文或授權憑證。
+    if (url.startsWith('https://api.line.me/oauth2/')) {
+      let code = 'unknown';
+      try {
+        const data = await response.json();
+        if (['invalid_request','invalid_client','invalid_grant','unauthorized_client','unsupported_grant_type','invalid_scope','access_denied','server_error','temporarily_unavailable'].includes(data.error)) code = data.error;
+      } catch {}
+      console.error('LINE OAuth upstream failure', { stage: url.endsWith('/token') ? 'token' : 'verify', status: response.status, error: code });
+    }
+    throw new HttpError(502, '上游服務請求失敗');
+  }
   return response.json();
 }
 async function stateKey(env) {
@@ -139,6 +150,12 @@ export class StateStore {
         await tx.put('value', { ...body, expires: now() + 120 });
         return json({ ok: true });
       }
+      if (action === '/begin') {
+        if (!current?.uid || current.expires <= now()) return json({}, 404);
+        const value = current.flow ? current : { ...current, flow: body };
+        if (!current.flow) await tx.put('value', value);
+        return json(value);
+      }
       if (action === '/take') {
         if (!current || current.expires <= now()) return json({}, 404);
         await tx.delete('value');
@@ -175,13 +192,16 @@ async function stateCall(env, key, action, body = {}) {
   return response.json();
 }
 async function startOAuth(url, env) {
-  let uid = null;
+  let uid = null, ticketId = null;
+  let state = random(), nonce = random(), verifier = random();
   if (url.searchParams.has('ticket')) {
-    const ticket = await stateCall(env, 'ticket:' + url.searchParams.get('ticket'), 'take');
-    if (!ticket.uid) throw new HttpError(400, '綁定連結已失效');
+    ticketId = url.searchParams.get('ticket');
+    if (!/^[A-Za-z0-9_-]{43}$/.test(ticketId)) throw new HttpError(400, '綁定連結已失效');
+    // 重複開啟同一導向共用同一組 OAuth 狀態，直到 callback 才消費 ticket。
+    const ticket = await stateCall(env, 'ticket:' + ticketId, 'begin', { state, nonce, verifier });
     uid = ticket.uid;
+    ({ state, nonce, verifier } = ticket.flow);
   }
-  const state = random(), nonce = random(), verifier = random();
   const challenge = b64(await crypto.subtle.digest('SHA-256', enc.encode(verifier)));
   const redirect = url.origin + '/auth/callback';
   const target = new URL('https://access.line.me/oauth2/v2.1/authorize');
@@ -189,7 +209,7 @@ async function startOAuth(url, env) {
     response_type: 'code', client_id: env.LINE_LOGIN_CHANNEL_ID, redirect_uri: redirect,
     state, nonce, scope: 'openid profile', code_challenge: challenge, code_challenge_method: 'S256'
   });
-  const cookie = await seal({ state, nonce, verifier, uid, exp: now() + 600 }, env);
+  const cookie = await seal({ state, nonce, verifier, uid, ticketId, exp: now() + 600 }, env);
   return new Response(null, { status: 302, headers: {
     Location: target.toString(), 'Cache-Control': 'no-store',
     'Set-Cookie': '__Secure-line-state=' + cookie + '; Path=/auth/callback; Max-Age=600; HttpOnly; Secure; SameSite=Lax'
@@ -199,6 +219,10 @@ async function callback(request, env, url) {
   const cookie = request.headers.get('Cookie')?.split(';').map(x => x.trim()).find(x => x.startsWith('__Secure-line-state='))?.slice('__Secure-line-state='.length);
   const state = await unseal(cookie || '', env);
   if (state.state !== url.searchParams.get('state') || !url.searchParams.get('code')) throw new HttpError(400, 'LINE 授權已取消或狀態不符');
+  if (state.ticketId) {
+    const ticket = await stateCall(env, 'ticket:' + state.ticketId, 'take');
+    if (ticket.uid !== state.uid || ticket.flow?.state !== state.state) throw new HttpError(400, '綁定連結已失效');
+  }
   const tokens = await fetchJson('https://api.line.me/oauth2/v2.1/token', {
     method: 'POST', body: new URLSearchParams({
       grant_type: 'authorization_code', code: url.searchParams.get('code'), redirect_uri: url.origin + '/auth/callback',

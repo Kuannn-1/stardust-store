@@ -33,3 +33,27 @@ assert.equal((await call('take')).status, 404);
 assert.equal((await (await call('claim')).json()).claimed, true);
 assert.equal((await (await call('claim')).json()).claimed, false);
 console.log('Worker 基本授權與一次性交接測試通過');
+
+const bindingValues = new Map();
+const bindingStorage = {
+  async transaction(fn) {
+    return fn({
+      get: async key => bindingValues.get(key),
+      put: async (key, value) => bindingValues.set(key, value),
+      delete: async key => bindingValues.delete(key)
+    });
+  },
+  async setAlarm() {}
+};
+const binding = new StateStore({ storage: bindingStorage });
+const bindingCall = (action, body = {}) => binding.fetch(new Request('https://state.internal/' + action, {
+  method: 'POST', body: JSON.stringify(body)
+}));
+await bindingCall('put', { uid: 'test-user' });
+const first = await (await bindingCall('begin', { state: 'first', nonce: 'n', verifier: 'v' })).json();
+const second = await (await bindingCall('begin', { state: 'second' })).json();
+assert.deepEqual(first.flow, second.flow);
+assert.equal((await (await bindingCall('take')).json()).flow.state, 'first');
+assert.equal((await bindingCall('take')).status, 404);
+assert.equal((await bindingCall('begin')).status, 404);
+console.log('重複 LINE 導向共用狀態且 ticket 僅能消費一次，測試通過');

@@ -582,12 +582,16 @@ async function lineAuthHeaders(){
   if(!auth.currentUser)throw new Error('請先登入');
   return {Authorization:'Bearer '+await auth.currentUser.getIdToken(),'Content-Type':'application/json'};
 }
+let lineNavigationPending=false;
+window.addEventListener('pageshow',()=>{lineNavigationPending=false});
 async function startLineLogin(link=false){
+  if(lineNavigationPending)return;
+  lineNavigationPending=true;
   try{
     if(!link){location.assign(LINE_WORKER_URL+'/auth/start');return}
     const result=await lineApi('/auth/link',{method:'POST',headers:await lineAuthHeaders()});
     location.assign(result.url);
-  }catch(error){alert('LINE 操作失敗：'+error.message)}
+  }catch(error){lineNavigationPending=false;alert('LINE 操作失敗：'+error.message)}
 }
 async function firebaseProviderAction(provider,link=false){
   try{
