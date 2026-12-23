@@ -1,11 +1,11 @@
-const CACHE_NAME = 'stardust-store-static-v22-payment-pickup-v19';
+const CACHE_NAME = 'stardust-store-static-v23-mobile-input-v20';
 const CORE_FILES = [
   './',
   './index.html',
   './admin.html',
-  './admin.css',
-  './styles.css?v=payment-pickup-v19',
-  './app.js?v=payment-pickup-v19',
+  './admin.css?v=mobile-input-v20',
+  './styles.css?v=mobile-input-v20',
+  './app.js?v=mobile-input-v20',
   './assets/favicon.ico',
   './assets/favicon-32.png',
   './assets/icon-180.png',

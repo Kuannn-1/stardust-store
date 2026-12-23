@@ -427,3 +427,8 @@ body.checkout-open>.topbar{visibility:hidden!important;pointer-events:none!impor
 /* 會員訂單的匯款入口在窄螢幕可換行。 */
 .member-page .member-order-list>p{flex-wrap:wrap;gap:8px}
 .member-report-button{border:1px solid #aeb1b8;border-radius:18px;padding:6px 12px;background:linear-gradient(135deg,#eceef1,#c4c6cc);color:#17181a;font-size:12px;cursor:pointer}
+
+/* 手機表單使用至少 16px，避免 iOS Safari 聚焦時自動放大。 */
+@media (max-width:700px), (hover:none) and (pointer:coarse){
+  input,select,textarea{font-size:16px!important}
+}
