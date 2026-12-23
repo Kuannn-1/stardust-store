@@ -120,12 +120,13 @@ function loadStoreDirectory(brand){
   const file=brand==='7-ELEVEN'?'stores-711.json':brand==='全家'?'stores-familymart.json':null;
   if(!file)return Promise.resolve([]);
   if(!storeDirectoryPromises.has(brand)){
-    const pending=fetch('./data/'+file+'?v=local-stores-v23').then(response=>{
+    const pending=fetch('./data/'+file+'?v=verified-stores-v24').then(response=>{
       if(!response.ok)throw new Error('HTTP '+response.status);
       return response.json();
     }).then(data=>{
-      if(data.brand!==brand||!Array.isArray(data.stores))throw new Error('門市資料格式錯誤');
-      return data.stores.filter(s=>Number.isFinite(s.lat)&&Number.isFinite(s.lon));
+      if(data.brand!==brand||!Array.isArray(data.stores))throw Error('門市品牌資料格式錯誤');
+      return data.stores.filter(s=>Number.isFinite(s.lat)&&Number.isFinite(s.lon)&&s.lat>=21&&s.lat<=27&&s.lon>=117&&s.lon<=123&&s.coordinateStatus!=='review'&&
+        (brand==='全家'?s.name.startsWith('全家'):!s.name.startsWith('全家'))).map(s=>({...s,brand}));
     }).catch(error=>{storeDirectoryPromises.delete(brand);throw error});
     storeDirectoryPromises.set(brand,pending);
   }
@@ -137,31 +138,44 @@ function distanceMeters(aLat,aLon,bLat,bLon){
   return 6371000*2*Math.atan2(Math.sqrt(v),Math.sqrt(1-v));
 }
 function displayDistance(m){return m<1000?Math.round(m)+' 公尺':(m/1000).toFixed(1)+' 公里'}
+let storeSearchVersion=0,storeSearchStarted=false,selectedGpsStore="";
 async function findNearbyStores(){
   const button=document.querySelector('#find-stores'),brand=document.querySelector('#store-brand').value,message=document.querySelector('#store-finder-message'),results=document.querySelector('#store-results');
   if(!brand){message.textContent='請先選擇 7-ELEVEN 或全家。';return}
   if(!navigator.geolocation){message.textContent='此瀏覽器不支援定位，請手動輸入門市名稱。';return}
+  const version=++storeSearchVersion;storeSearchStarted=true;
   button.disabled=true;button.textContent='正在定位與搜尋…';message.textContent='請允許位置存取，正在尋找附近門市。';results.innerHTML='';
   try{
     const position=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:false,timeout:12000,maximumAge:0}));
     const {latitude,longitude}=position.coords,stores=await loadStoreDirectory(brand);
-    if(document.querySelector('#store-brand').value!==brand)return;
-    const list=stores.map(store=>({...store,distance:distanceMeters(latitude,longitude,store.lat,store.lon)})).sort((a,b)=>a.distance-b.distance).slice(0,10);
+    if(version!==storeSearchVersion||document.querySelector('#store-brand').value!==brand)return;
+    const list=stores.filter(store=>store.brand===brand).map(store=>({...store,distance:distanceMeters(latitude,longitude,store.lat,store.lon)})).sort((a,b)=>a.distance-b.distance).slice(0,10);
     if(!list.length){message.textContent='此品牌目前沒有可用座標，請手動輸入門市名稱。';return}
     message.textContent='找到 '+list.length+' 家附近門市，選擇後可帶入名稱。';
     results.innerHTML=list.map((s,i)=>'<button type="button" class="store-result" data-store-index="'+i+'"><strong>'+esc(s.name)+'</strong><span>'+esc(s.address)+'</span><small>'+displayDistance(s.distance)+'</small></button>').join('');
     results.querySelectorAll('[data-store-index]').forEach(btn=>btn.onclick=()=>{
       const store=list[Number(btn.dataset.storeIndex)];
-      document.querySelector('#store-name').value=store.name+'｜'+store.address;
+      selectedGpsStore=store.name+'｜'+store.address;
+      document.querySelector('#store-name').value=selectedGpsStore;
       message.textContent='已選擇 '+store.name+'。門市名稱已帶入，可直接修改。';
       results.querySelectorAll('.store-result').forEach(x=>x.classList.remove('selected'));btn.classList.add('selected');
     });
   }catch(error){
+    if(version!==storeSearchVersion)return;
     message.textContent=error.code===1?'定位權限遭拒絕，請允許位置存取，或手動輸入門市名稱。':error.code===3?'定位逾時，請重試或手動輸入門市名稱。':error.code===2?'無法取得目前位置，請重試或手動輸入門市名稱。':'門市資料載入失敗，請重試或手動輸入門市名稱。';
     console.warn('附近門市搜尋失敗',error);
-  }finally{button.disabled=false;button.textContent='使用目前位置找附近門市'}
+  }finally{if(version===storeSearchVersion){button.disabled=false;button.textContent='使用目前位置找附近門市'}}
 }
-document.querySelector('#find-stores').onclick=findNearbyStores;document.querySelector('#store-brand').onchange=()=>{document.querySelector('#store-results').innerHTML='';document.querySelector('#store-finder-message').textContent='品牌已切換；按下按鈕搜尋附近門市。';const brand=document.querySelector('#store-brand').value;if(brand&&document.querySelector('#checkout-modal.open'))void loadStoreDirectory(brand).catch(error=>console.warn('門市資料載入失敗',error))};
+document.querySelector('#find-stores').onclick=findNearbyStores;
+document.querySelector('#store-brand').onchange=()=>{
+  ++storeSearchVersion;
+  document.querySelector('#store-results').innerHTML='';
+  document.querySelector('#store-finder-message').textContent='品牌已切換。';
+  const input=document.querySelector('#store-name'),button=document.querySelector('#find-stores');
+  if(selectedGpsStore&&input.value===selectedGpsStore)input.value='';
+  selectedGpsStore='';button.disabled=false;button.textContent='使用目前位置找附近門市';
+  if(storeSearchStarted&&document.querySelector('#store-brand').value)void findNearbyStores();
+};
 function showOrderConfirmation(order,form){
   closeModals();
   const modal=document.querySelector('#result-modal');

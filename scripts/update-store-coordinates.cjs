@@ -106,4 +106,5 @@ function merge(file, rows) {
   if (!familyRows.length || !sevenRows.length) throw Error('座標來源沒有回傳門市');
   merge(path.join(root, 'data/stores-711.json'), sevenRows);
   merge(path.join(root, 'data/stores-familymart.json'), familyRows);
+  require('./audit-store-coordinates.cjs');
 })().catch(error => { console.error(error); process.exitCode = 1; });
