@@ -491,3 +491,8 @@ body.checkout-open>.topbar{visibility:hidden!important;pointer-events:none!impor
 #menu-facebook-login[hidden] { display: none !important; }
 
 html:not([data-facebook-enabled="true"]) [data-auth-provider="facebook.com"] { display: none !important; }
+
+.review-photo { display:block; max-width:min(100%,360px); max-height:420px; object-fit:contain; border-radius:12px; margin:8px 0; }
+.buyer-show { margin:16px 0; }
+.shipping-recommendations { padding:10px 0; }
+.shipping-recommendations button { margin:4px; }
