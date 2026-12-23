@@ -1,10 +1,14 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // 管理員 email 必須與 app.js 的 ADMIN_EMAIL 完全一致。
+    // 管理員 email 清單必須與 app.js 的 ADMIN_EMAILS 完全一致。
     function isAdmin() {
       return request.auth != null
-        && request.auth.token.email == 'bearhsu1120@gmail.com';
+        && request.auth.token.email in [
+          'bearhsu1120@gmail.com',
+          'stardustbyh2@gmail.com',
+          'cynthia296844@gmail.com'
+        ];
     }
 
     function signedIn() {

@@ -4,8 +4,9 @@ import { getAuth, GoogleAuthProvider, getRedirectResult, onAuthStateChanged, sig
 import { getFirestore, collection, collectionGroup, doc, getDoc, getDocs, query, where, setDoc, updateDoc, deleteDoc, runTransaction, serverTimestamp, onSnapshot } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
 
 const firebaseConfig={apiKey:'AIzaSyAfQnfq9KQIOwveCZB_YNk967s2286EaDE',authDomain:'stardust-store-b343e.firebaseapp.com',projectId:'stardust-store-b343e',storageBucket:'stardust-store-b343e.firebasestorage.app',messagingSenderId:'232207831255',appId:'1:232207831255:web:d4f98e008d7d38561a2092'};
-// 管理員 email 與 Firebase Authentication 的專案支援電子郵件一致。
-const ADMIN_EMAIL='bearhsu1120@gmail.com';
+// 管理員白名單需與 firestore.rules 的 isAdmin() 完全一致。
+const ADMIN_EMAILS=['bearhsu1120@gmail.com','stardustbyh2@gmail.com','cynthia296844@gmail.com'];
+function isAdminEmail(email){return ADMIN_EMAILS.includes(String(email||'').toLowerCase())}
 const firebaseApp=initializeApp(firebaseConfig),auth=getAuth(firebaseApp),db=getFirestore(firebaseApp),googleProvider=new GoogleAuthProvider();
 const Store={
  cart(){try{return JSON.parse(localStorage.getItem('stardust_cart')||'[]')}catch{return []}},
@@ -43,6 +44,9 @@ const Store={
 let products=[],productsLoaded=false,settings={},cart=Store.cart(),category='全部',editing=null,currentUser=null,isAdminUser=false,settingsDocumentExists=false,memberTotalSpent=0,appliedCoupon=null,couponAdminEditing=null,favoriteIds=[],memberProfile=null,deepLinkHandled=false,orderNotificationsUnsubscribe=null,recentViewIds=(()=>{try{return JSON.parse(localStorage.getItem('stardust_recent')||'[]')}catch{return []}})();
 function isPublished(product){return product.status==='published'}
 function dateValue(value){return value?.toDate?value.toDate():new Date(value||Date.now())}
+// 前台與獨立後台共用的日期格式化函式，必須放在頁面條件區塊之外。
+function dateInTaipei(iso){return new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(dateValue(iso))}
+function dateTimeInTaipei(iso){return new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(dateValue(iso))}
 function productStock(product){return Object.values(product.stock||{}).reduce((total,quantity)=>total+(Number(quantity)||0),0)}
 function productStockText(product){const count=productStock(product);return !isPublished(product)?'尚未上架':count===0?'已售完':count<=3?`剩最後 ${count} 件`:'現貨'}
 function recordRecent(productId){recentViewIds=[productId,...recentViewIds.filter(id=>id!==productId)].slice(0,8);try{localStorage.setItem('stardust_recent',JSON.stringify(recentViewIds))}catch{}}
@@ -83,8 +87,6 @@ async function overpassQuery(lat,lon,radius,brand){let query=`[out:json][timeout
 async function findNearbyStores(){let button=document.querySelector('#find-stores'),brand=document.querySelector('#store-brand').value,message=document.querySelector('#store-finder-message'),results=document.querySelector('#store-results');if(!brand){message.textContent='請先選擇 7-ELEVEN 或全家。';return}if(!navigator.geolocation){message.textContent='此瀏覽器不支援定位，請手動輸入門市名稱。';return}button.disabled=true;button.textContent='正在定位與搜尋…';message.textContent='請允許位置存取，正在尋找附近門市。';results.innerHTML='';try{let position=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:false,timeout:12000,maximumAge:0})),lat=position.coords.latitude,lon=position.coords.longitude,data=await overpassQuery(lat,lon,2000,brand),near=(data.elements||[]).filter(x=>brandMatches(x.tags||{},brand));if(near.length<10){let farther=await overpassQuery(lat,lon,5000,brand);near=(farther.elements||[]).filter(x=>brandMatches(x.tags||{},brand))}let list=near.map(x=>{let y=x.lat??x.center?.lat,z=x.lon??x.center?.lon;if(!Number.isFinite(y)||!Number.isFinite(z))return null;let tags=x.tags||{};return{name:tags.name||tags.brand||brand,address:storeAddress(tags),distance:distanceMeters(lat,lon,y,z)}}).filter(Boolean).sort((a,b)=>a.distance-b.distance).slice(0,10);if(!list.length){message.textContent=`5 公里內沒有找到${brand}門市，請手動輸入門市名稱。`;return}message.textContent=`找到 ${list.length} 家附近門市，選擇後可帶入名稱。`;results.innerHTML=list.map((s,i)=>`<button type="button" class="store-result" data-store-index="${i}"><strong>${esc(s.name)}</strong><span>${esc(s.address)}</span><small>${displayDistance(s.distance)}</small></button>`).join('');results.querySelectorAll('[data-store-index]').forEach(btn=>btn.onclick=()=>{let store=list[Number(btn.dataset.storeIndex)];document.querySelector('#store-brand').value=brand;document.querySelector('#store-name').value=store.name;message.textContent=`已選擇 ${store.name}。門市名稱已帶入，可直接修改。`;results.querySelectorAll('.store-result').forEach(x=>x.classList.remove('selected'));btn.classList.add('selected')})}catch(error){message.textContent=error.code===1?'定位權限遭拒絕，請允許位置存取，或手動輸入門市名稱。':error.code===3?'定位逾時，請重試或手動輸入門市名稱。':error.name==='TimeoutError'||error.message==='overpass-timeout'?'附近門市查詢逾時，請稍後再試或手動輸入門市名稱。':error.code===2?'無法取得目前位置，請重試或手動輸入門市名稱。':'附近門市查詢失敗，請檢查網路後重試，或手動輸入門市名稱。'}finally{button.disabled=false;button.textContent='使用目前位置找附近門市'}}
 document.querySelector('#find-stores').onclick=findNearbyStores;document.querySelector('#store-brand').onchange=()=>{document.querySelector('#store-results').innerHTML='';document.querySelector('#store-finder-message').textContent='品牌已切換；按下按鈕搜尋附近門市。'};
 function taipeiDateParts(date=new Date()){let parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'2-digit',month:'2-digit',day:'2-digit'}).formatToParts(date),get=t=>parts.find(x=>x.type===t).value;return `${get('year')}${get('month')}${get('day')}`}
-function dateInTaipei(iso){return new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(dateValue(iso))}
-function dateTimeInTaipei(iso){return new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(dateValue(iso))}
 function currentLocalDateTimeSeconds(){let d=new Date(),pad=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`}
 function orderLines(order){return order.items.map(i=>`<div class="checkout-item"><span>${esc(i.name)}・${esc(i.size)} / ${esc(i.color)} × ${i.qty}</span><strong>${money(i.price*i.qty)}</strong></div>`).join('')}
 function showOrderConfirmation(order,form){
@@ -114,7 +116,7 @@ for(const field of [document.querySelector('#checkout-form').elements.phone])fie
 }
 function updateAuthUI(){const state=document.querySelector('#auth-state'),button=document.querySelector('#auth-button'),adminLink=document.querySelector('#admin-link');if(state)state.textContent=currentUser?(isAdminUser?'管理員已登入':currentUser.displayName||currentUser.email):'未登入';if(button)button.textContent=currentUser?'登出':'Google 登入';if(adminLink)adminLink.hidden=!isAdminUser}
 function googleLoginError(error){return 'Google 登入失敗：'+(error.code==='auth/unauthorized-domain'?'此網址尚未加入 Firebase Authentication 授權網域。':error.message)}
-async function signInGoogle(){try{const credential=await signInWithPopup(auth,googleProvider);currentUser=credential.user;isAdminUser=currentUser.email?.toLowerCase()===ADMIN_EMAIL.toLowerCase();updateAuthUI();if(IS_ADMIN_PAGE){if(isAdminUser)await openAdminDashboard();else showAdminAccess('forbidden')}else await refreshStoreData();return true}catch(error){if(['auth/popup-blocked','auth/cancelled-popup-request','auth/popup-closed-by-user'].includes(error.code)){try{await signInWithRedirect(auth,googleProvider);return false}catch(redirectError){alert(googleLoginError(redirectError));return false}}alert(googleLoginError(error));return false}}
+async function signInGoogle(){try{const credential=await signInWithPopup(auth,googleProvider);currentUser=credential.user;isAdminUser=isAdminEmail(currentUser.email);updateAuthUI();if(IS_ADMIN_PAGE){if(isAdminUser)await openAdminDashboard();else showAdminAccess('forbidden')}else await refreshStoreData();return true}catch(error){if(['auth/popup-blocked','auth/cancelled-popup-request','auth/popup-closed-by-user'].includes(error.code)){try{await signInWithRedirect(auth,googleProvider);return false}catch(redirectError){alert(googleLoginError(redirectError));return false}}alert(googleLoginError(error));return false}}
 async function requireLogin(){if(currentUser)return true;alert('請先以 Google 登入，才能結帳或查詢訂單。');return signInGoogle()}
 async function requireAdmin(){if(!await requireLogin())return false;if(!isAdminUser){alert('目前登入帳號不是管理員，請改用 Firebase 專案支援電子郵件對應的 Google 帳號。');return false}return true}
 async function refreshStoreData(){await Store.loadProducts();await Store.loadSettings();await Store.loadMember();await Store.loadFavorites();memberProfile=await Store.profile();if(memberProfile&&Number(memberProfile.birthdayMonth)===taipeiYearMonth().month){try{await Store.ensureBirthdayCoupon(memberProfile.birthdayMonth)}catch(error){console.error('生日優惠碼建立失敗',error)}}renderFilters();renderProducts();renderCart();renderLineLink();renderHero();if(!settingsDocumentExists)document.querySelector('#draft-note').textContent='商店設定尚未建立，商品仍以 Firestore 已上架資料為準。';if(!deepLinkHandled&&location.hash.startsWith('#product-')){deepLinkHandled=true;showProduct(decodeURIComponent(location.hash.slice(9)))}}
@@ -122,7 +124,7 @@ onAuthStateChanged(auth,user=>{
   if(orderNotificationsUnsubscribe){orderNotificationsUnsubscribe();orderNotificationsUnsubscribe=null}
   if(currentUser?.uid!==user?.uid)appliedCoupon=null;
   currentUser=user;
-  isAdminUser=!!user&&user.email?.toLowerCase()===ADMIN_EMAIL.toLowerCase();
+  isAdminUser=!!user&&isAdminEmail(user.email);
   updateAuthUI();
   const adminSection=document.querySelector('#admin');
   if(IS_ADMIN_PAGE){
@@ -149,11 +151,12 @@ document.querySelector('#admin-close')?.addEventListener('click',closeAdminPanel
 document.querySelector('#admin')?.addEventListener('click',event=>{if(event.target===event.currentTarget&&!IS_ADMIN_PAGE)closeAdminPanel()});
 document.querySelectorAll('.admin-tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.admin-tabs button').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.admin-panel').forEach(x=>x.classList.add('hidden'));document.querySelector('#'+b.dataset.tab).classList.remove('hidden')});
 async function renderAdmin(){
-  if(!currentUser||currentUser.email?.toLowerCase()!==ADMIN_EMAIL.toLowerCase())throw new Error('只有管理員可以載入後台資料。');isAdminUser=true;
+  if(!currentUser||!isAdminEmail(currentUser.email))throw new Error('只有管理員可以載入後台資料。');isAdminUser=true;
   const showPanelError=(selector,label,error)=>{const panel=document.querySelector(selector);if(panel)panel.innerHTML=`<h2>${label}載入失敗</h2><p class="status">${esc(error?.message||'請檢查網路與 Firestore Rules。')}</p>`;console.error(`${label}載入失敗`,error)};
   let productLoadError=null;
   try{await Store.loadProducts()}catch(error){productLoadError=error;products=[];showPanelError('#admin-products','商品管理',error)}
-  try{await Store.loadSettings()}catch(error){showPanelError('#admin-settings','商店設定',error)}
+  let settingsLoadError=null;
+  try{await Store.loadSettings()}catch(error){settingsLoadError=error;showPanelError('#admin-settings','商店設定',error)}
   if(!productLoadError){
     document.querySelector('#admin-products').innerHTML=`<h2>商品與庫存</h2><button id="new-product">＋ 新增商品</button>${products.map(p=>`<div class="admin-row"><div><strong>${esc(p.name)}</strong><small>${p.status==='draft'?'草稿・未上架':'已上架'}　${money(p.price)}　｜　${p.sizes.map(s=>`${s}:${p.colors.reduce((n,c)=>n+(p.stock[`${s}-${c}`]||0),0)}`).join(' / ')}</small></div><div class="admin-actions"><button data-edit="${p.id}">編輯</button><button data-publish="${p.id}">${p.status==='draft'?'上架':'下架'}</button></div></div>`).join('')}<div id="product-editor"></div>`;
     document.querySelector('#new-product').onclick=()=>editProduct();
@@ -169,7 +172,7 @@ async function renderAdmin(){
     ['#admin-members','會員資料',renderMembersAdmin]
   ];
   await Promise.all(panels.map(async([selector,label,render])=>{try{await render()}catch(error){showPanelError(selector,label,error)}}));
-  if(!document.querySelector('#admin-settings h2'))renderSettings();
+  if(!settingsLoadError){try{renderSettings()}catch(error){showPanelError('#admin-settings','商店設定',error)}}
   document.querySelectorAll('#admin-content .admin-panel').forEach(panel=>panel.classList.toggle('hidden',panel.id!=='admin-products'));document.querySelectorAll('#admin-content .admin-tabs button').forEach(button=>button.classList.toggle('active',button.dataset.tab==='admin-products'));
 }
 function editProduct(id){
@@ -257,7 +260,7 @@ async function openAdminDashboard(){
   const admin=document.querySelector('#admin'),gate=document.querySelector('#admin-access'),content=document.querySelector('#admin-content');
   if(!admin||!gate||!content)return;
   admin.classList.add('open');document.body.classList.add('admin-open');clearAdminPanels();
-  isAdminUser=Boolean(currentUser?.email&&currentUser.email.toLowerCase()===ADMIN_EMAIL.toLowerCase());
+  isAdminUser=Boolean(currentUser&&isAdminEmail(currentUser.email));
   if(!currentUser){showAdminAccess('login');return}
   if(!isAdminUser){showAdminAccess('forbidden');return}
   gate.classList.remove('hidden');gate.hidden=false;
