@@ -366,15 +366,24 @@ body.admin-standalone #admin.admin.open>.admin-top{z-index:2147483647!important}
 body.checkout-open{overflow:hidden!important;overflow-x:hidden!important;max-width:100vw}
 body.checkout-open .quick-plus,body.checkout-open .image-demo-tag,body.checkout-open #line-float,body.checkout-open .subscribe-form{display:none!important;visibility:hidden!important;pointer-events:none!important}
 #checkout-modal{box-sizing:border-box;width:min(620px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:clamp(18px,4vw,30px);background:#111114;color:#f4f4f5;border:1px solid #777981}
+#checkout-modal.open{z-index:2147483600!important}
+body.checkout-open>.topbar{visibility:hidden!important;pointer-events:none!important}
 #checkout-modal h2,#checkout-modal h3,#checkout-modal h4,#checkout-modal .eyebrow{color:#f4f4f5!important}
 #checkout-modal .checkout-steps{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:8px 0 22px;color:#c3c4ca}
 #checkout-modal .checkout-steps .done,#checkout-modal .checkout-steps .active{color:#e5e6ea}
 #checkout-modal .checkout-steps i{flex:1;min-width:10px;height:1px;background:linear-gradient(90deg,#8e9098,#dfe0e4)}
 #checkout-modal .coupon-entry,#checkout-modal #checkout-form{min-width:0;width:100%}
 #checkout-modal .coupon-entry>label,#checkout-modal .form-grid label,#checkout-modal .store-finder>label{color:#e0e1e5!important;font-size:12px;line-height:1.5}
+#checkout-modal .checkout-steps>span{color:#d4d5da!important}
+#checkout-modal .checkout-steps>span.active,#checkout-modal .checkout-steps>span.done{color:#f5f5f6!important}
+#checkout-modal .checkout-summary>span,#checkout-modal .checkout-summary>strong{color:#e5e6ea!important}
+#checkout-modal .text-link{background:#1a1a1f!important;color:#e5e6ea!important;border-color:#9a9ca4!important}
+#checkout-modal .coupon-entry button,#checkout-modal .finder-button{background:linear-gradient(125deg,#eceef1,#c4c6cc)!important;color:#151518!important;border:1px solid #c9cbd0!important;min-height:42px}
 #checkout-modal .coupon-entry>div{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;min-width:0}
 #checkout-modal input,#checkout-modal select,#checkout-modal textarea{box-sizing:border-box;width:100%;min-width:0;max-width:100%;background:#1a1a1f;color:#f5f5f6;border:1px solid #777981;border-radius:5px;padding:11px 12px;font-size:14px}
 #checkout-modal input::placeholder,#checkout-modal textarea::placeholder{color:#b9bbc2;opacity:1}
+#checkout-modal select option{background:#1a1a1f;color:#f5f5f6}
+#checkout-modal .modal-close{position:absolute;top:12px;right:12px;z-index:2147483601;display:grid;place-items:center;width:42px;height:42px;padding:0;border:1px solid #aeb0b7;border-radius:50%;background:#eceef1;color:#111!important;font-size:26px;line-height:1;pointer-events:auto}
 #checkout-modal input:focus,#checkout-modal select:focus,#checkout-modal textarea:focus{outline:2px solid #bfc1c8;outline-offset:1px;border-color:#d4d5da}
 #checkout-modal .checkout-items,#checkout-modal .checkout-totals{box-sizing:border-box;width:100%;max-width:100%;overflow-wrap:anywhere;border-color:#55575e}
 #checkout-modal .checkout-item{color:#d1d2d7;overflow-wrap:anywhere}
