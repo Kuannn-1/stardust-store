@@ -57,3 +57,11 @@ assert.equal((await (await bindingCall('take')).json()).flow.state, 'first');
 assert.equal((await bindingCall('take')).status, 404);
 assert.equal((await bindingCall('begin')).status, 404);
 console.log('重複 LINE 導向共用狀態且 ticket 僅能消費一次，測試通過');
+
+const { validateOrderNotification } = await import('./src/index.js');
+for (const event of ['created', 'paid', 'shipped', 'arrived']) {
+  assert.equal(validateOrderNotification({ orderId: 'SD261221-ABC123', event }), null);
+}
+assert.equal(validateOrderNotification({ orderId: 'SD261221-ABC123', event: 'payment' }), 'invalid_event');
+assert.equal(validateOrderNotification({ orderId: '', event: 'paid' }), 'invalid_order_id');
+console.log('四種通知事件格式驗證通過');

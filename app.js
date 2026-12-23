@@ -643,6 +643,7 @@ async function openMemberArea(){
   }else await renderAccountBindings(page);
 }
 async function notifyLineOrder(orderId,event){
+  if(!['created','paid','shipped','arrived'].includes(event)){console.warn('LINE 通知事件無效');return}
   try{await lineApi('/orders/notify',{method:'POST',headers:await lineAuthHeaders(),body:JSON.stringify({orderId,event})})}
   catch(error){console.warn('LINE 訂單通知失敗',error)}
 }

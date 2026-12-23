@@ -246,17 +246,37 @@ async function callback(request, env, url) {
     'Set-Cookie': '__Secure-line-state=; Path=/auth/callback; Max-Age=0; HttpOnly; Secure; SameSite=Lax'
   } });
 }
+// 前端以 JSON 傳送 orderId 與四種固定事件。
+export const ORDER_EVENT_STATUSES = Object.freeze({
+  created: '待匯款', paid: '已付款', shipped: '已出貨', arrived: '已到貨'
+});
+export function validateOrderNotification(body) {
+  if (!body || typeof body.orderId !== 'string' || !/^[A-Za-z0-9_-]{1,120}$/.test(body.orderId)) return 'invalid_order_id';
+  if (typeof body.event !== 'string' || !Object.hasOwn(ORDER_EVENT_STATUSES, body.event)) return 'invalid_event';
+  return null;
+}
+function logOrderRejection(event, reason) {
+  console.warn('LINE 訂單通知遭拒', { event: typeof event === 'string' && Object.hasOwn(ORDER_EVENT_STATUSES, event) ? event : 'invalid', reason });
+}
 async function pushOrder(request, env) {
   const user = await firebaseUser(request, env);
-  const { orderId, event } = await request.json();
-  if (typeof orderId !== 'string' || !/^[A-Za-z0-9_-]{1,120}$/.test(orderId) || !['created', 'paid', 'shipped', 'arrived'].includes(event)) {
+  let body;
+  try { body = await request.json(); } catch {
+    logOrderRejection(null, 'invalid_json');
     throw new HttpError(400, '訂單通知格式錯誤');
   }
+  const reason = validateOrderNotification(body);
+  if (reason) {
+    logOrderRejection(body?.event, reason);
+    throw new HttpError(400, '訂單通知格式錯誤');
+  }
+  const { orderId, event } = body;
   const order = await getDocument(env, 'orders', orderId);
-  if (!order) throw new HttpError(404, '找不到訂單');
+  if (!order) { logOrderRejection(event, 'order_not_found'); throw new HttpError(404, '找不到訂單'); }
   const uid = order.fields?.uid?.stringValue, status = order.fields?.status?.stringValue;
   const admin = user.email_verified === true && (env.ADMIN_EMAILS || '').split(',').map(x => x.trim().toLowerCase()).includes(String(user.email || '').toLowerCase());
-  if (event === 'created' ? user.sub !== uid || status !== '待匯款' : !admin || status !== ({ paid: '已付款', shipped: '已出貨', arrived: '已到貨' })[event]) {
+  if (event === 'created' ? user.sub !== uid || status !== '待匯款' : !admin || status !== ORDER_EVENT_STATUSES[event]) {
+    logOrderRejection(event, 'access_or_status_mismatch');
     throw new HttpError(403, '無權限或訂單狀態不符');
   }
   const account = await getDocument(env, 'lineAccounts', uid);

@@ -1,11 +1,11 @@
-const CACHE_NAME = 'stardust-store-static-v36-order-events-v33';
+const CACHE_NAME = 'stardust-store-static-v37-paid-notify-v34';
 const CORE_FILES = [
   './',
   './index.html',
   './admin.html',
-  './admin.css?v=order-events-v33',
-  './styles.css?v=order-events-v33',
-  './app.js?v=order-events-v33',
+  './admin.css?v=paid-notify-v34',
+  './styles.css?v=paid-notify-v34',
+  './app.js?v=paid-notify-v34',
   './assets/favicon.ico',
   './assets/favicon-32.png',
   './assets/icon-180.png',
