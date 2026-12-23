@@ -438,3 +438,21 @@ body.checkout-open>.topbar{visibility:hidden!important;pointer-events:none!impor
 .member-bindings{margin-top:24px;padding:16px;border:1px solid #bfc1c7;border-radius:16px}
 .binding-status{color:inherit;font-size:.9rem}
 .auth-provider-button:disabled{opacity:.65;cursor:default}
+
+/* 商品網格依螢幕寬度排列，卡片文字維持亮底深字。 */
+#products.product-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#products .product-card{min-width:0;background:#fff;color:#17181a}
+#products .product-card.single-product{grid-column:1 / -1;justify-self:center;width:min(100%,280px)}
+#products .product-info h3,#products .card-price-row>strong{color:#17181a}
+#products .card-colors,#products .inventory-state{color:#555}
+#products .vip-price{background:linear-gradient(135deg,#e7e8eb,#c7c9cf)!important;color:#202124!important}
+@media(min-width:701px){
+  #products.product-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+  #products .card-image{aspect-ratio: .82;max-height:360px}
+  #products .product-card.single-product{grid-column:1 / -1;justify-self:center;width:min(100%,280px)}
+  #products .product-card.single-product .card-image{aspect-ratio:.82}
+}
+@media(min-width:1024px){
+  #products.product-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
+  #products .card-image{max-height:320px}
+}
