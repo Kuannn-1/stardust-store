@@ -58,5 +58,11 @@ let edge,ws;
     }
   }
   if(errors.length)throw Error(errors.join('\n'));
+  await evaluate("document.querySelector('[data-tab=admin-coupons]').click()");
+  await wait("document.querySelector('#create-welcome-coupon')");
+  await evaluate("document.querySelector('#create-welcome-coupon').click()");
+  await wait("testRecords.has('coupons/WELCOME10')");
+  assert.equal(await evaluate("testRecords.get('coupons/WELCOME10').value"),90);
+  console.log('WELCOME10 管理員建立流程模擬 OK');
   await send('Browser.close').catch(()=>{});
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>{ws?.close();edge?.kill();server.close();});
