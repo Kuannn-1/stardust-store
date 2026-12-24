@@ -44,7 +44,7 @@ let edge,ws;
     await clickAt('#products [data-product]');await wait("document.querySelector('#result-modal.product-page-modal.open')");
     for(const selector of ['#size-guide','#size-helper','#review-bottom']){await clickAt(selector);await wait("document.querySelector('#product-info-dialog')?.open");await clickAt('.product-info-close');await wait("!document.querySelector('#product-info-dialog').open")}
     await clickAt('.product-back');await wait("!document.querySelector('#result-modal.open')");
-    for(const context of ['cart','checkout']){
+    for(const context of ['cart']){
       if(context==='checkout'){await send('Page.reload');await wait("document.querySelector('#products .product-card') && document.querySelector('#auth-state')?.textContent.includes('test@example.com')")}
       await evaluate("document.querySelector('#cart-open').click()");await wait("(()=>{const d=document.querySelector('#cart-drawer.open');return d&&d.getBoundingClientRect().right<=innerWidth+1&&d.getBoundingClientRect().left>=0})()");
       if(context==='checkout'){await evaluate("document.querySelector('#checkout-open').click()");await wait("document.querySelector('#checkout-modal.open')")}
@@ -68,8 +68,14 @@ let edge,ws;
       if(context==='checkout'){assert.equal(await evaluate("document.querySelector('#checkout-totals .checkout-grand strong').textContent"),total);await evaluate("document.querySelector('#checkout-modal .modal-close').click()")}
       else await evaluate("document.querySelector('#cart-drawer .drawer-close').click()");
     }
+    await evaluate("document.querySelector('#cart-open').click()");await wait("document.querySelector('#cart-drawer.open')");
+    await evaluate("document.querySelector('#checkout-open').click()");await wait("document.querySelector('#checkout-modal.open')");
+    assert.equal(await evaluate("!!document.querySelector('#checkout-modal .shipping-recommendations')"),false);
+    assert.equal(await evaluate("!!document.querySelector('#checkout-modal #coupon-code')"),true);
+    assert.equal(await evaluate("document.querySelector('#checkout-totals .checkout-grand strong').textContent"),await evaluate("document.querySelector('#subtotal').textContent"));
+    await evaluate("document.querySelector('#checkout-modal .modal-close').click()");
     if(width===390){await send('Page.reload');await wait("document.querySelector('#products .product-card') && document.querySelector('#auth-state')?.textContent.includes('test@example.com')")}
-    console.log(width+'px 選單、商品對話框與兩處湊單測試通過');
+    console.log(width+'px 選單、購物袋湊單與結帳無推薦測試通過');
   }
   if(errors.length)throw Error(errors.join('\n'));
   await send('Browser.close').catch(()=>{});

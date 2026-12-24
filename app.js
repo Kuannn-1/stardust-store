@@ -956,7 +956,7 @@ function renderShippingRecommendations(target,subtotal){
   }
 }
 function renderCart(){renderCartBase();renderShippingRecommendations(document.querySelector("#cart-recommendations"),shippingRecommendationSubtotal())}
-function renderCheckoutSummary(){renderCheckoutSummaryBase();renderShippingRecommendations(document.querySelector("#checkout-recommendations"),shippingRecommendationSubtotal());renderPointCheckout()}
+function renderCheckoutSummary(){renderCheckoutSummaryBase();renderPointCheckout()}
 function shippingRecommendationSubtotal(){const subtotal=cartData().reduce((n,x)=>n+x.qty*x.product.price,0),vip=memberTotalSpent>=10000?Math.round(subtotal*.05):0,base=subtotal-vip,coupon=appliedCoupon?(appliedCoupon.type==="percent"?Math.round(base*(100-Number(appliedCoupon.value))/100):Number(appliedCoupon.value)):0;return Math.max(0,base-coupon)}
 
 document.querySelector("#buyer-shows-open")?.addEventListener("click",()=>void openBuyerShows());
