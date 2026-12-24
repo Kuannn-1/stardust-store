@@ -12,6 +12,7 @@ const server=http.createServer((req,res)=>{
         "\nconst largePhoto='data:image/svg+xml,'+encodeURIComponent('<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"3000\" height=\"1800\"><rect width=\"3000\" height=\"1800\" fill=\"#888\"/></svg>');"+
         "records.set('reviews/test-review',{uid:'member-'+('X'.repeat(180)),orderId:'order-'+('Y'.repeat(100)),productId:'test-tee',stars:5,body:'測試評價',photo:largePhoto,visible:true});"+
         "records.set('buyerShows/test-show',{uid:'test-user',orderId:'order-'+('Y'.repeat(100)),body:'測試買家秀',photo:largePhoto,visible:false});"+
+        "records.set('returnRequests/test-return',{uid:'test-user',type:'退貨',orderId:'order-'+('Y'.repeat(100)),reason:'測試退貨原因',status:'待審核',photo:largePhoto});"+
         "records.set('memberProfiles/'+('X'.repeat(180)),{birthdayMonth:1,birthdayDay:1});");
     }
     const ext=path.extname(file),type={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.png':'image/png','.webp':'image/webp','.webmanifest':'application/manifest+json'}[ext]||'application/octet-stream';
@@ -56,6 +57,13 @@ let edge,ws;
       await evaluate("document.querySelector('.admin-photo-close').click()");
       await wait("!document.querySelector('#admin-photo-dialog').open");
     }
+  }
+  for(const width of [390,1280]){
+    await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width===390});
+    await evaluate("document.querySelector('[data-tab=admin-returns]').click()");await wait("document.querySelector('#admin-returns .admin-row select')");
+    const bounds=await evaluate("(()=>{const row=document.querySelector('#admin-returns .admin-row');return {width:innerWidth,scroll:document.documentElement.scrollWidth,items:[...row.children].map(e=>e.getBoundingClientRect().toJSON())}})()");
+    assert.equal(bounds.scroll,width);for(const item of bounds.items)assert.ok(item.left>=0&&item.right<=width+1,'return row overflow');
+    console.log(width+'px 退換貨版面 OK');
   }
   if(errors.length)throw Error(errors.join('\n'));
   await evaluate("document.querySelector('[data-tab=admin-coupons]').click()");

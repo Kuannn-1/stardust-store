@@ -578,3 +578,41 @@ body:has(#result-modal.product-page-modal.open) #line-float{display:none!importa
 #story .eyebrow{color:#55585f}
 #result-modal.modal.open.product-page-modal .vip-banner>span{background:#333!important;color:#fff!important}
 #checkout-modal.modal.open button span{color:inherit!important}
+/* 固定選單抽屜與遮罩不受頁首捲動位置影響。 */
+#menu-backdrop{position:fixed;inset:0;background:#0009;z-index:1000}
+#menu-backdrop[hidden]{display:none!important}
+#menu-panel{position:fixed;left:0;top:0;bottom:0;z-index:1001;width:min(320px,88vw);height:100dvh;padding:calc(18px + env(safe-area-inset-top)) 20px calc(18px + env(safe-area-inset-bottom));overflow-y:auto;background:#fff;color:#17181a;align-content:start;gap:12px}
+#menu-panel.open{display:grid}
+#menu-panel a,#menu-panel button{padding:12px;text-align:left;border:1px solid #d1d3d8;border-radius:8px;background:#f4f4f5;color:#17181a;text-decoration:none}
+#menu-panel #menu-close{justify-self:end;width:40px;height:40px;padding:0;text-align:center;border-radius:50%;font-size:24px}
+body.store-menu-open{overflow:hidden}
+.product-info-dialog{position:fixed;box-sizing:border-box;width:min(440px,calc(100vw - 28px));max-height:calc(100dvh - 28px);overflow:auto;padding:24px;border:1px solid #aeb1b7;border-radius:14px;background:#fff;color:#17181a}
+.product-info-dialog::backdrop{background:#0009}
+.product-info-dialog h2{margin:0 36px 12px 0;color:#17181a}
+.product-info-dialog p,.product-info-dialog strong{color:#35373d}
+.product-info-close{position:absolute;right:10px;top:10px;width:36px;height:36px;border:1px solid #aaa;border-radius:50%;background:#eee;color:#17181a;font-size:22px}
+#result-modal.modal.open.product-page-modal .product-page-head>span,
+#result-modal.modal.open.product-page-modal .detail-photo .image-demo-tag,
+#result-modal.modal.open.product-page-modal .detail-accordions summary span{color:#24262b!important}
+#checkout-modal.modal.open #find-stores,
+#checkout-modal.modal.open #checkout-form>button[type=submit]{display:flex;justify-content:center;align-items:center;text-align:center;background:linear-gradient(125deg,#eceef1,#c4c6cc)!important;color:#151518!important}
+#checkout-modal.modal.open #checkout-form>button[type=submit] span{color:#151518!important}
+#cart-drawer{box-sizing:border-box;overflow-x:hidden;overflow-y:auto;scrollbar-gutter:stable}
+#cart-drawer .drawer-head,#cart-drawer .shipping-card,#cart-drawer .drawer-bottom{flex-shrink:0}
+#cart-drawer .shipping-card{display:block;position:relative;padding:14px;margin:12px 0 6px}
+#cart-drawer .shipping-copy{display:block;margin-bottom:6px}
+#cart-drawer .shipping-copy small{display:block;line-height:1.5}
+#cart-drawer .cart-items{min-height:80px;min-width:0;flex:1 1 auto;overflow-x:hidden;overflow-y:auto;scrollbar-gutter:stable;padding-right:8px;margin:8px 0}
+#cart-drawer .cart-row{min-width:0;grid-template-columns:58px minmax(0,1fr) minmax(60px,auto);gap:8px;align-items:start}
+#cart-drawer .cart-row-end{min-width:0;gap:8px;justify-items:end}
+#cart-drawer .cart-row-end strong{white-space:nowrap}
+#story #buyer-shows-open{display:flex;margin:16px auto 0;justify-content:center}
+@media(min-width:701px){#cart-drawer .cart-row{grid-template-columns:72px minmax(0,1fr) minmax(70px,auto);gap:12px}}
+/* 免運推薦可直接選規格，購物袋與結帳共用。 */
+.shipping-recommendations .recommendation-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:end;margin:10px 0;padding:12px;border:1px solid #777981;border-radius:10px;min-width:0}
+.shipping-recommendations .recommendation-card>strong,.shipping-recommendations .recommendation-card>span,.shipping-recommendations .recommendation-card>button,.shipping-recommendations .recommendation-message{grid-column:1/-1}
+.shipping-recommendations .recommendation-card label{display:grid;gap:4px;min-width:0;color:inherit;font-size:13px}
+.shipping-recommendations .recommendation-card select{width:100%;min-width:0;padding:8px;border:1px solid #aaa;border-radius:6px;background:#fff;color:#17181a}
+.shipping-recommendations .recommendation-add{background:linear-gradient(125deg,#eceef1,#c4c6cc)!important;color:#17181a!important;border:1px solid #aaa;border-radius:8px;padding:9px}
+.shipping-recommendations .recommendation-message:empty{display:none}
+.recommendation-added{font-size:13px;font-weight:600}

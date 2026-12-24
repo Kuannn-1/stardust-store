@@ -21,3 +21,9 @@ html:has(.admin-page),.admin-page{max-width:100%;overflow-x:hidden}
   .admin-page .admin-row>select,.admin-page .admin-row>button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
   .admin-page .admin-panel .admin-photo-preview{width:min(160px,100%)}
 }
+.admin-page #admin-returns .admin-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(120px,180px) auto;align-items:center;gap:12px}
+.admin-page #admin-returns .admin-row>div,.admin-page #admin-returns .admin-row select{min-width:0;max-width:100%}
+@media(max-width:640px){
+  .admin-page #admin-returns .admin-row{grid-template-columns:minmax(0,1fr);align-items:start}
+  .admin-page #admin-returns .admin-row select,.admin-page #admin-returns .admin-row>button{width:100%}
+}
