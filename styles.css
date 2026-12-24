@@ -663,13 +663,10 @@ body.store-menu-open{overflow:hidden}
 #cart-drawer .quantity button { width: 25px; height: 25px; padding: 0; }
 #cart-drawer .quantity span { font-size: 11px; }
 #cart-drawer .cart-row-end .remove { width: 25px; height: 25px; }
-#cart-drawer .drawer-bottom { padding-top: 3px; }
-#cart-drawer #drawer-total-lines p { margin: 3px 0; font-size: 11px; line-height: 1.35; }
-#cart-drawer #drawer-total-lines p span small { font-size: 9px; margin-top: 1px; }
-#cart-drawer .drawer-total { padding: 6px 0; }
-#cart-drawer .drawer-total strong { font-size: 14px; }
-#cart-drawer .drawer-total #subtotal { font-size: 18px; }
-#cart-drawer .drawer-checkout { min-height: 38px; padding: 7px 12px; margin-top: 3px; font-size: 14px; }
-#cart-drawer .drawer-payments { gap: 5px; margin: 4px 0; }
-#cart-drawer .drawer-payments button { padding: 3px 7px; font-size: 10px; line-height: 1.3; }
-#cart-drawer .drawer-assurances { margin: 3px 0 0; font-size: 9px; }
+#cart-drawer .drawer-bottom { padding-top: 2px; }
+#cart-drawer #drawer-total-lines p { margin: 2px 0; font-size: 10px; line-height: 1.25; }
+#cart-drawer #drawer-total-lines p span small { font-size: 9px; margin-top: 0; }
+#cart-drawer .drawer-total { padding: 4px 0; }
+#cart-drawer .drawer-total strong { font-size: 12px; }
+#cart-drawer .drawer-total #subtotal { font-size: 16px; }
+#cart-drawer .drawer-checkout { min-height: 34px; padding: 5px 12px; margin-top: 2px; font-size: 13px; }

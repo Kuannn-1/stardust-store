@@ -55,6 +55,8 @@ let edge,ws;
         assert.ok(cartLayout.drawerRight<=width+1);assert.equal(cartLayout.trackDisplay,'flex');assert.equal(cartLayout.trackOverflow,'auto');assert.equal(cartLayout.coupon,false);assert.equal(cartLayout.item,true);assert.equal(cartLayout.hint,'none');
         const compact=await evaluate("(()=>{const d=document.querySelector('#cart-drawer');const rect=s=>d.querySelector(s).getBoundingClientRect();return {progress:rect('.shipping-progress').height,thumb:rect('.cart-thumb').width,qty:rect('.quantity button').width,checkout:rect('.drawer-checkout').height,scroll:d.scrollWidth,client:d.clientWidth}})()");
         assert.ok(compact.progress>0&&compact.progress<=4);assert.ok(compact.thumb<=52);assert.ok(compact.qty<=25);assert.ok(compact.checkout<=40);assert.ok(compact.scroll<=compact.client+1);
+        const footer=await evaluate("(()=>{const d=document.querySelector('#cart-drawer'),b=d.querySelector('.drawer-checkout');return {payments:!!d.querySelector('.drawer-payments'),assurances:!!d.querySelector('.drawer-assurances'),buttonHeight:b.getBoundingClientRect().height,overflow:d.scrollWidth-d.clientWidth}})()");
+        assert.equal(footer.payments,false);assert.equal(footer.assurances,false);assert.ok(footer.buttonHeight<=36);assert.ok(footer.overflow<=1);
         await clickAt('#cart-recommendations .recommendation-compact');
         await wait("document.querySelector('#product-info-dialog[open] .recommendation-card')");
         root='#product-info-dialog';
