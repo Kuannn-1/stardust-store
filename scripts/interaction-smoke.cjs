@@ -53,6 +53,8 @@ let edge,ws;
         await wait("document.querySelector('#cart-recommendations .recommendation-compact')");
         const cartLayout=await evaluate("(()=>{const d=document.querySelector('#cart-drawer'),track=d.querySelector('.recommendation-track');return {drawerRight:d.getBoundingClientRect().right,trackDisplay:getComputedStyle(track).display,trackOverflow:getComputedStyle(track).overflowX,coupon:!!d.querySelector('.drawer-coupon'),item:!!d.querySelector('.cart-row .quantity'),hint:getComputedStyle(d.querySelector('#shipping-progress-copy')).display}})()");
         assert.ok(cartLayout.drawerRight<=width+1);assert.equal(cartLayout.trackDisplay,'flex');assert.equal(cartLayout.trackOverflow,'auto');assert.equal(cartLayout.coupon,false);assert.equal(cartLayout.item,true);assert.equal(cartLayout.hint,'none');
+        const compact=await evaluate("(()=>{const d=document.querySelector('#cart-drawer');const rect=s=>d.querySelector(s).getBoundingClientRect();return {progress:rect('.shipping-progress').height,thumb:rect('.cart-thumb').width,qty:rect('.quantity button').width,checkout:rect('.drawer-checkout').height,scroll:d.scrollWidth,client:d.clientWidth}})()");
+        assert.ok(compact.progress>0&&compact.progress<=4);assert.ok(compact.thumb<=52);assert.ok(compact.qty<=25);assert.ok(compact.checkout<=40);assert.ok(compact.scroll<=compact.client+1);
         await clickAt('#cart-recommendations .recommendation-compact');
         await wait("document.querySelector('#product-info-dialog[open] .recommendation-card')");
         root='#product-info-dialog';

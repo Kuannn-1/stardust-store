@@ -632,18 +632,18 @@ body.store-menu-open{overflow:hidden}
 
 /* 購物袋以已選商品為主，推薦僅佔一列。 */
 #cart-drawer { overflow-x: hidden; }
-#cart-drawer .shipping-card { display: block; padding: 5px 0 9px; margin: 0; background: transparent; border: 0; border-radius: 0; }
-#cart-drawer .shipping-copy { display: block; }
-#cart-drawer #shipping-hint { font-size: 13px; font-weight: 600; color: #d8dbe1; }
-#cart-drawer #shipping-progress-copy, #cart-drawer #shipping-progress-value, #cart-drawer .shipping-progress { display: none !important; }
+#cart-drawer .shipping-card { display: block; padding: 3px 0 5px; margin: 0; background: transparent; border: 0; border-radius: 0; }
+#cart-drawer .shipping-copy { display: block; margin: 0 0 5px; }
+#cart-drawer #shipping-hint { font-size: 12px; font-weight: 600; color: #d8dbe1; }
+#cart-drawer #shipping-progress-copy, #cart-drawer #shipping-progress-value { display: none !important; }
 #cart-drawer .cart-items { min-height: 100px; overflow-x: hidden; }
-#cart-drawer .cart-row { display: grid; grid-template-columns: 68px minmax(0,1fr) auto; gap: 10px; align-items: start; padding: 12px 0; }
-#cart-drawer .cart-thumb { width: 68px; height: 82px; object-fit: cover; border-radius: 9px; }
+#cart-drawer .cart-row { display: grid; grid-template-columns: 52px minmax(0,1fr) auto; gap: 8px; align-items: start; padding: 7px 0; }
+#cart-drawer .cart-thumb { width: 52px; height: 62px; object-fit: cover; border-radius: 7px; }
 #cart-drawer .cart-row-main { min-width: 0; }
-#cart-drawer .cart-row-main h4 { margin: 0 0 4px; color: #fff; font-size: 15px; overflow-wrap: anywhere; }
+#cart-drawer .cart-row-main h4 { margin: 0 0 2px; color: #fff; font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
 #cart-drawer .cart-row-main small { display: block; color: #c7c9ce; font-size: 12px; }
-#cart-drawer .cart-row-main .quantity { margin-top: 7px; }
-#cart-drawer .cart-row-end { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; color: #fff; }
+#cart-drawer .cart-row-main .quantity { margin-top: 4px; }
+#cart-drawer .cart-row-end { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; color: #fff; }
 #cart-drawer #cart-recommendations { min-width: 0; max-width: 100%; margin: 4px 0; }
 #cart-drawer #cart-recommendations > p { margin: 4px 0 7px; color: #dedfe3; font-size: 13px; }
 #cart-drawer .recommendation-track { display: flex; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; padding-bottom: 4px; }
@@ -653,3 +653,23 @@ body.store-menu-open{overflow:hidden}
 #cart-drawer .recommendation-compact strong { display: block; font-size: 11px; line-height: 1.25; overflow-wrap: anywhere; }
 #cart-drawer .recommendation-compact small { display: block; font-size: 11px; margin-top: 3px; }
 #cart-drawer .recommendation-compact b { font-size: 16px; }
+
+/* 購物袋緊湊版，保留可操作的數量與結帳控制。 */
+#cart-drawer .shipping-progress { display: block; height: 3px; margin: 0; }
+#cart-drawer .shipping-progress i { width: 7px; height: 7px; border-width: 1px; }
+#cart-drawer .cart-items { min-height: 70px; margin: 3px 0; }
+#cart-drawer .cart-row-main small { font-size: 11px; line-height: 1.3; }
+#cart-drawer .quantity { gap: 4px; }
+#cart-drawer .quantity button { width: 25px; height: 25px; padding: 0; }
+#cart-drawer .quantity span { font-size: 11px; }
+#cart-drawer .cart-row-end .remove { width: 25px; height: 25px; }
+#cart-drawer .drawer-bottom { padding-top: 3px; }
+#cart-drawer #drawer-total-lines p { margin: 3px 0; font-size: 11px; line-height: 1.35; }
+#cart-drawer #drawer-total-lines p span small { font-size: 9px; margin-top: 1px; }
+#cart-drawer .drawer-total { padding: 6px 0; }
+#cart-drawer .drawer-total strong { font-size: 14px; }
+#cart-drawer .drawer-total #subtotal { font-size: 18px; }
+#cart-drawer .drawer-checkout { min-height: 38px; padding: 7px 12px; margin-top: 3px; font-size: 14px; }
+#cart-drawer .drawer-payments { gap: 5px; margin: 4px 0; }
+#cart-drawer .drawer-payments button { padding: 3px 7px; font-size: 10px; line-height: 1.3; }
+#cart-drawer .drawer-assurances { margin: 3px 0 0; font-size: 9px; }
