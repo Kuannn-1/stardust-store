@@ -616,3 +616,16 @@ body.store-menu-open{overflow:hidden}
 .shipping-recommendations .recommendation-add{background:linear-gradient(125deg,#eceef1,#c4c6cc)!important;color:#17181a!important;border:1px solid #aaa;border-radius:8px;padding:9px}
 .shipping-recommendations .recommendation-message:empty{display:none}
 .recommendation-added{font-size:13px;font-weight:600}
+/* 購物袋以精簡推薦列保留已選商品的閱讀空間。 */
+#cart-recommendations .recommendation-compact{display:grid;grid-template-columns:44px minmax(0,1fr) 34px;align-items:center;gap:9px;width:100%;margin:5px 0;padding:5px;border:1px solid #777981;border-radius:8px;background:#202124;color:#f4f4f5;text-align:left}
+#cart-recommendations .recommendation-compact img{width:44px;height:44px;object-fit:cover;border-radius:5px;background:#ddd}
+#cart-recommendations .recommendation-compact span{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}
+#cart-recommendations .recommendation-compact strong{font-size:13px;color:#f4f4f5}
+#cart-recommendations .recommendation-compact small{font-size:12px;color:#c5c7cc}
+#cart-recommendations .recommendation-compact b{display:grid;place-items:center;width:32px;height:32px;border:1px solid #aaa;border-radius:50%;background:linear-gradient(125deg,#eceef1,#c4c6cc);color:#17181a;font-size:18px}
+.product-info-dialog .recommendation-card{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:end}
+.product-info-dialog .recommendation-card>strong,.product-info-dialog .recommendation-card>span,.product-info-dialog .recommendation-card>button,.product-info-dialog .recommendation-message{grid-column:1/-1}
+.product-info-dialog .recommendation-card label{display:grid;gap:5px;min-width:0;color:#35373d}
+.product-info-dialog .recommendation-card select{width:100%;min-width:0;padding:9px;border:1px solid #aaa;border-radius:6px;background:#fff;color:#17181a}
+.product-info-dialog .recommendation-add{padding:10px;border:1px solid #aaa;border-radius:8px;background:linear-gradient(125deg,#eceef1,#c4c6cc);color:#17181a}
+.product-info-dialog .recommendation-message:empty{display:none}

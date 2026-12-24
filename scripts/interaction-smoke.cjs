@@ -36,7 +36,7 @@ let edge,ws;
   await send('Page.addScriptToEvaluateOnNewDocument',{source:"localStorage.setItem('stardust_cart',JSON.stringify([{productId:'test-tee',size:'M',color:'午夜黑',qty:1}]));"});
   await send('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+'/'});
   await wait("document.querySelector('#products .product-card') && document.querySelector('#auth-state')?.textContent.includes('test@example.com')");
-  const clickAt=async selector=>{const point=await evaluate("(()=>{const e=document.querySelector("+JSON.stringify(selector)+");if(!e)throw Error('missing element');e.scrollIntoView({behavior:'instant',block:'center'});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()");await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...point});await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...point})};
+  const clickAt=async selector=>{const point=await evaluate("(()=>{const e=document.querySelector("+JSON.stringify(selector)+");if(!e)throw Error('missing element');e.scrollIntoView({behavior:'instant',block:'center'});const r=e.getBoundingClientRect();const x=r.x+r.width/2,y=r.y+r.height/2;return {x,y}})()");await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,x:point.x,y:point.y});await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,x:point.x,y:point.y})};
   for(const width of [390,1280]){
     await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width===390});
     await clickAt('#menu-toggle');await wait("document.querySelector('#menu-panel.open') && !document.querySelector('#menu-backdrop').hidden");
@@ -46,9 +46,15 @@ let edge,ws;
     await clickAt('.product-back');await wait("!document.querySelector('#result-modal.open')");
     for(const context of ['cart','checkout']){
       if(context==='checkout'){await send('Page.reload');await wait("document.querySelector('#products .product-card') && document.querySelector('#auth-state')?.textContent.includes('test@example.com')")}
-      await evaluate("document.querySelector('#cart-open').click()");await wait("document.querySelector('#cart-drawer.open')");
+      await evaluate("document.querySelector('#cart-open').click()");await wait("(()=>{const d=document.querySelector('#cart-drawer.open');return d&&d.getBoundingClientRect().right<=innerWidth+1&&d.getBoundingClientRect().left>=0})()");
       if(context==='checkout'){await evaluate("document.querySelector('#checkout-open').click()");await wait("document.querySelector('#checkout-modal.open')")}
-      const root=context==='cart'?'#cart-recommendations':'#checkout-recommendations';
+      let root=context==='cart'?'#cart-recommendations':'#checkout-recommendations';
+      if(context==='cart'){
+        await wait("document.querySelector('#cart-recommendations .recommendation-compact')");
+        await clickAt('#cart-recommendations .recommendation-compact');
+        await wait("document.querySelector('#product-info-dialog[open] .recommendation-card')");
+        root='#product-info-dialog';
+      }
       await wait("document.querySelector("+JSON.stringify(root+' .recommendation-card')+")");
       await evaluate("(()=>{const card=document.querySelector("+JSON.stringify(root+' .recommendation-card')+");const color=card.querySelector('.recommendation-color');color.value='米白';color.dispatchEvent(new Event('change'));const size=card.querySelector('.recommendation-size');if(size.value!=='L')throw Error('wrong available size');card.querySelector('.recommendation-add').click()})()");
       await wait("JSON.parse(localStorage.getItem('stardust_cart')).some(x=>x.productId==='test-addon'&&x.size==='L'&&x.color==='米白')");

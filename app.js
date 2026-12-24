@@ -941,9 +941,18 @@ function renderShippingRecommendations(target,subtotal){
     color.onchange=updateSizes;size.onchange=()=>{add.disabled=!size.value};updateSizes();
     add.onclick=()=>{const c=color.value,z=size.value;if(!isPublished(product)||!c||!z||available(z,c)<=inBag(z,c)){updateSizes();return}
       const existing=cart.find(x=>x.productId===product.id&&x.size===z&&x.color===c);if(existing)existing.qty++;else cart.push({productId:product.id,size:z,color:c,qty:1});
+      card.closest('dialog')?.close();
       Store.saveCart(cart);renderCart();if(document.querySelector('#checkout-modal.open'))renderCheckoutSummary();
       const status=document.createElement('p');status.className='recommendation-added';status.setAttribute('role','status');status.textContent='已加入 '+product.name+'，金額與免運進度已更新。';target.prepend(status);
-    };target.append(card);
+    };
+    if(target.id==='cart-recommendations'){
+      const compact=document.createElement('button');compact.type='button';compact.className='recommendation-compact';
+      compact.innerHTML='<img src="'+esc(productImageUrl(product,null,'male'))+'" alt="" loading="lazy"><span><strong>'+esc(product.name)+'</strong><small>'+money(effectiveProductPrice(product))+'</small></span><b aria-hidden="true">＋</b>';
+      compact.setAttribute('aria-label','選擇 '+product.name+' 的顏色與尺寸');
+      compact.querySelector('img').onerror=event=>event.currentTarget.style.visibility='hidden';
+      compact.onclick=()=>{const dialog=openProductInfoDialog('選擇加購規格','');dialog.querySelector('.product-info-dialog-content').append(card)};
+      target.append(compact);
+    }else target.append(card);
   }
 }
 function renderCart(){renderCartBase();renderShippingRecommendations(document.querySelector("#cart-recommendations"),shippingRecommendationSubtotal())}

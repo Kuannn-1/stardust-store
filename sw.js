@@ -1,11 +1,11 @@
-const CACHE_NAME = 'stardust-store-static-v52-shipping-recs-v49';
+const CACHE_NAME = 'stardust-store-static-v53-compact-recs-v50';
 const CORE_FILES = [
   './',
   './index.html',
   './admin.html',
-  './admin.css?v=shipping-recs-v49',
-  './styles.css?v=shipping-recs-v49',
-  './app.js?v=shipping-recs-v49',
+  './admin.css?v=compact-recs-v50',
+  './styles.css?v=compact-recs-v50',
+  './app.js?v=compact-recs-v50',
   './assets/favicon.ico',
   './assets/favicon-32.png',
   './assets/icon-180.png',
