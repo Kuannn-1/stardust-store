@@ -51,6 +51,8 @@ let edge,ws;
       let root=context==='cart'?'#cart-recommendations':'#checkout-recommendations';
       if(context==='cart'){
         await wait("document.querySelector('#cart-recommendations .recommendation-compact')");
+        const cartLayout=await evaluate("(()=>{const d=document.querySelector('#cart-drawer'),track=d.querySelector('.recommendation-track');return {drawerRight:d.getBoundingClientRect().right,trackDisplay:getComputedStyle(track).display,trackOverflow:getComputedStyle(track).overflowX,coupon:!!d.querySelector('.drawer-coupon'),item:!!d.querySelector('.cart-row .quantity'),hint:getComputedStyle(d.querySelector('#shipping-progress-copy')).display}})()");
+        assert.ok(cartLayout.drawerRight<=width+1);assert.equal(cartLayout.trackDisplay,'flex');assert.equal(cartLayout.trackOverflow,'auto');assert.equal(cartLayout.coupon,false);assert.equal(cartLayout.item,true);assert.equal(cartLayout.hint,'none');
         await clickAt('#cart-recommendations .recommendation-compact');
         await wait("document.querySelector('#product-info-dialog[open] .recommendation-card')");
         root='#product-info-dialog';

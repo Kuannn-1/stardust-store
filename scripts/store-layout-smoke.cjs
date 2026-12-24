@@ -60,11 +60,13 @@ let edge,ws;
     console.log(width+'px 商品頁、色票、重新整理與購買列 OK');
   }
   await evaluate("document.querySelector('#cart-open').click()");await wait("document.querySelector('#cart-drawer.open')");
-  await evaluate("(()=>{document.querySelector('#drawer-coupon-code').value='WELCOME10';document.querySelector('#drawer-coupon-apply').click()})()");
-  await wait("document.querySelector('#drawer-coupon-message').textContent.includes('已套用 WELCOME10')");
+  assert.equal(await evaluate("!!document.querySelector('#cart-drawer .drawer-coupon')"),false);
   const drawerTotal=await evaluate("document.querySelector('#subtotal').textContent");
   await evaluate("document.querySelector('#checkout-open').click()");await wait("document.querySelector('#checkout-modal.open')");
-  assert.equal(await evaluate("document.querySelector('#checkout-totals .checkout-grand strong').textContent"),drawerTotal);assert.ok(drawerTotal.includes('852'));
+  assert.equal(await evaluate("document.querySelector('#checkout-totals .checkout-grand strong').textContent"),drawerTotal);
+  await evaluate("(()=>{document.querySelector('#coupon-code').value='WELCOME10';document.querySelector('#coupon-apply').click()})()");
+  await wait("document.querySelector('#coupon-message').textContent.includes('已套用 WELCOME10')");
+  assert.ok((await evaluate("document.querySelector('#checkout-totals .checkout-grand strong').textContent")).includes('852'));
   await evaluate("(()=>{const b=document.querySelector('#store-brand');b.value='全家';b.dispatchEvent(new Event('change'))})()");
   await wait("document.querySelector('.store-name-suggestions button')");
   assert.ok(await evaluate("Array.from(document.querySelectorAll('.store-name-suggestions button')).every(b=>b.textContent.startsWith('全家'))"));

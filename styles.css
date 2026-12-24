@@ -629,3 +629,27 @@ body.store-menu-open{overflow:hidden}
 .product-info-dialog .recommendation-card select{width:100%;min-width:0;padding:9px;border:1px solid #aaa;border-radius:6px;background:#fff;color:#17181a}
 .product-info-dialog .recommendation-add{padding:10px;border:1px solid #aaa;border-radius:8px;background:linear-gradient(125deg,#eceef1,#c4c6cc);color:#17181a}
 .product-info-dialog .recommendation-message:empty{display:none}
+
+/* 購物袋以已選商品為主，推薦僅佔一列。 */
+#cart-drawer { overflow-x: hidden; }
+#cart-drawer .shipping-card { display: block; padding: 5px 0 9px; margin: 0; background: transparent; border: 0; border-radius: 0; }
+#cart-drawer .shipping-copy { display: block; }
+#cart-drawer #shipping-hint { font-size: 13px; font-weight: 600; color: #d8dbe1; }
+#cart-drawer #shipping-progress-copy, #cart-drawer #shipping-progress-value, #cart-drawer .shipping-progress { display: none !important; }
+#cart-drawer .cart-items { min-height: 100px; overflow-x: hidden; }
+#cart-drawer .cart-row { display: grid; grid-template-columns: 68px minmax(0,1fr) auto; gap: 10px; align-items: start; padding: 12px 0; }
+#cart-drawer .cart-thumb { width: 68px; height: 82px; object-fit: cover; border-radius: 9px; }
+#cart-drawer .cart-row-main { min-width: 0; }
+#cart-drawer .cart-row-main h4 { margin: 0 0 4px; color: #fff; font-size: 15px; overflow-wrap: anywhere; }
+#cart-drawer .cart-row-main small { display: block; color: #c7c9ce; font-size: 12px; }
+#cart-drawer .cart-row-main .quantity { margin-top: 7px; }
+#cart-drawer .cart-row-end { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; color: #fff; }
+#cart-drawer #cart-recommendations { min-width: 0; max-width: 100%; margin: 4px 0; }
+#cart-drawer #cart-recommendations > p { margin: 4px 0 7px; color: #dedfe3; font-size: 13px; }
+#cart-drawer .recommendation-track { display: flex; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; padding-bottom: 4px; }
+#cart-drawer .recommendation-compact { flex: 0 0 172px; display: grid; grid-template-columns: 38px minmax(0,1fr) 20px; align-items: center; gap: 6px; padding: 6px; background: #f4f4f5; color: #17181a; border: 1px solid #c5c7cc; border-radius: 9px; text-align: left; scroll-snap-align: start; }
+#cart-drawer .recommendation-compact img { width: 38px; height: 42px; object-fit: cover; border-radius: 5px; }
+#cart-drawer .recommendation-compact strong, #cart-drawer .recommendation-compact small, #cart-drawer .recommendation-compact b { color: #17181a; }
+#cart-drawer .recommendation-compact strong { display: block; font-size: 11px; line-height: 1.25; overflow-wrap: anywhere; }
+#cart-drawer .recommendation-compact small { display: block; font-size: 11px; margin-top: 3px; }
+#cart-drawer .recommendation-compact b { font-size: 16px; }
